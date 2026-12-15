@@ -4,7 +4,9 @@ import type { Score } from './uci';
 
 export type { Score } from './uci';
 
-export type AnalysisResult = { score: Score; pv: string[]; bestMove: string };
+export type EngineLine = { score: Score; pv: string[] };
+/** `score`/`pv` = melhor linha; `lines` = as N melhores (MultiPV), da melhor para a pior. */
+export type AnalysisResult = { score: Score; pv: string[]; bestMove: string; lines: EngineLine[] };
 
 const ENGINE_URL = `${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`;
 
@@ -85,23 +87,27 @@ export class Engine {
 
   private search(fen: string, go: string): Promise<AnalysisResult> {
     return new Promise((resolve) => {
-      let last: { score: Score; pv: string[] } | null = null;
+      const lines = new Map<number, EngineLine>();
       this.job = {
         onLine: (line) => {
           const info = parseInfo(line);
           if (info) {
-            last = { score: info.score, pv: info.pv };
+            lines.set(info.multipv, { score: info.score, pv: info.pv });
             return;
           }
           if (line.startsWith('bestmove')) {
             this.job = null;
             const best = parseBestMove(line);
             if (!best) {
-              resolve({ score: terminalScore(fen), pv: [], bestMove: '' });
+              const score = terminalScore(fen);
+              resolve({ score, pv: [], bestMove: '', lines: [{ score, pv: [] }] });
               return;
             }
-            const score = last ? toWhite(last.score, fen) : { cp: 0 };
-            resolve({ score, pv: last?.pv ?? [best], bestMove: best });
+            const sorted = [...lines.entries()]
+              .sort((a, b) => a[0] - b[0])
+              .map(([, l]) => ({ score: toWhite(l.score, fen), pv: l.pv }));
+            const top = sorted[0] ?? { score: { cp: 0 }, pv: [best] };
+            resolve({ score: top.score, pv: top.pv.length ? top.pv : [best], bestMove: best, lines: sorted.length ? sorted : [top] });
           }
         },
       };
@@ -111,9 +117,10 @@ export class Engine {
   }
 
   /** Avalia a posição. Avaliação sempre do ponto de vista das brancas. */
-  analyze(fen: string, depth: number): Promise<AnalysisResult> {
+  analyze(fen: string, depth: number, multipv = 1): Promise<AnalysisResult> {
     return this.run(() => {
       this.worker.postMessage('setoption name Skill Level value 20');
+      this.worker.postMessage(`setoption name MultiPV value ${multipv}`);
       return this.search(fen, `go depth ${depth}`);
     });
   }
@@ -122,6 +129,7 @@ export class Engine {
   play(fen: string, skill: number, movetimeMs: number): Promise<string> {
     return this.run(async () => {
       this.worker.postMessage(`setoption name Skill Level value ${skill}`);
+      this.worker.postMessage('setoption name MultiPV value 1');
       const r = await this.search(fen, `go movetime ${movetimeMs}`);
       return r.bestMove;
     });
