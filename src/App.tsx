@@ -38,7 +38,7 @@ export default function App() {
     <HashRouter>
       <header className="topbar">
         <NavLink to="/" className="brand">
-          <span aria-hidden="true">♞</span> Casa do Cavalo
+          <span aria-hidden="true">♞</span> Smart Chess
         </NavLink>
         <nav>
           {SECTIONS.map((s) => (

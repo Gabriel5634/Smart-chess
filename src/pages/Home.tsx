@@ -13,7 +13,7 @@ export default function Home() {
   const games = getGames().length;
   return (
     <section className="page">
-      <h1>Bem-vindo à Casa do Cavalo</h1>
+      <h1>Bem-vindo ao Smart Chess</h1>
       <div className="row" style={{ gap: '1rem', marginBottom: '1.2rem' }}>
         <div className="card">
           <div className="muted">Rating de problemas</div>
