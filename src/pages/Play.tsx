@@ -41,7 +41,7 @@ export default function Play() {
   const [over, setOver] = useState<Over | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [history, setHistory] = useState<Move[]>([]);
-  const [view, setView] = useBrowse(history.length);
+  const [view, setView] = useBrowse(phase === 'playing' ? history.length : 0);
   const prevView = useRef<number | null>(null);
   const chess = useRef(new Chess());
   const engine = useRef<Engine | null>(null);
@@ -49,7 +49,8 @@ export default function Play() {
 
   useEffect(() => {
     if (view !== prevView.current && view !== null && view > 0) {
-      playSound(history[view - 1].captured ? 'capture' : 'move');
+      const m = history[view - 1];
+      playSound(soundForMove(m, new Chess(m.after)));
     }
     prevView.current = view;
   }, [view, history]);

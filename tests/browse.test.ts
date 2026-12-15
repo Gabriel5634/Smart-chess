@@ -13,3 +13,16 @@ describe('browse', () => {
   });
   it('no moves: nothing to browse', () => expect(browse(null, 0, 'ArrowLeft')).toBeNull());
 });
+
+describe('useBrowse sem lances', () => {
+  it('does not capture arrow keys when there is nothing to browse', async () => {
+    const { renderHook } = await import('@testing-library/react');
+    const { useBrowse } = await import('../src/lib/browse');
+    renderHook(() => useBrowse(0));
+    const e = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+    const l = new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true });
+    window.dispatchEvent(e);
+    window.dispatchEvent(l);
+    expect(l.defaultPrevented).toBe(false);
+  });
+});

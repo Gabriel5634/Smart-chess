@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { describe, it, expect } from 'vitest';
 import {
   winPct, moveAccuracy, gameAccuracy, isSacrifice, bookPlies, classify, commentFor, reviewGame, CLASS_INFO,
@@ -149,5 +150,36 @@ describe('buildReview from custom FEN with mate scores', () => {
     for (const m of r.moves) expect(Number.isNaN(m.accuracy)).toBe(false);
     expect(Number.isNaN(r.accuracy.white!)).toBe(false);
     expect(Number.isNaN(r.accuracy.black!)).toBe(false);
+  });
+});
+
+describe('isSacrifice: posições de referência', () => {
+  const OPERA = ['e4', 'e5', 'Nf3', 'd6', 'd4', 'Bg4', 'dxe5', 'Bxf3', 'Qxf3', 'dxe5', 'Bc4', 'Nf6', 'Qb3', 'Qe7',
+    'Nc3', 'c6', 'Bg5', 'b5', 'Nxb5', 'cxb5', 'Bxb5+', 'Nbd7', 'O-O-O', 'Rd8', 'Rxd7', 'Rxd7', 'Rd1', 'Qe6',
+    'Bxd7+', 'Nxd7', 'Qb8+', 'Nxb8', 'Rd8#'];
+  /** FEN antes do lance de índice i e o lance em UCI. */
+  function at(i: number): [string, string] {
+    const c = new Chess();
+    for (const m of OPERA.slice(0, i)) c.move(m);
+    const fen = c.fen();
+    const m = c.move(OPERA[i]);
+    return [fen, m.from + m.to + (m.promotion ?? '')];
+  }
+  const idx = (san: string) => OPERA.indexOf(san);
+
+  it('Morphy (Ópera, 1858): sacrifícios reais', () => {
+    expect(isSacrifice(...at(idx('Nxb5')))).toBe(true);
+    expect(isSacrifice(...at(idx('Rxd7')))).toBe(true);
+    expect(isSacrifice(...at(idx('Qb8+')))).toBe(true);
+  });
+  it('Morphy (Ópera, 1858): lances comuns não são sacrifício', () => {
+    expect(isSacrifice(...at(idx('dxe5')))).toBe(false);
+    expect(isSacrifice(...at(idx('Qxf3')))).toBe(false);
+    expect(isSacrifice(...at(idx('Bc4')))).toBe(false);
+    expect(isSacrifice(...at(idx('O-O-O')))).toBe(false);
+  });
+  it('promoção que entrega a dama nova é sacrifício', () => {
+    expect(isSacrifice('1r5k/4P3/8/8/8/8/8/K7 w - - 0 1', 'e7e8q')).toBe(true);
+    expect(isSacrifice('7k/4P3/8/8/8/8/8/K7 w - - 0 1', 'e7e8q')).toBe(false);
   });
 });

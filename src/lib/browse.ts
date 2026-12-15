@@ -28,6 +28,7 @@ export function useBrowse(total: number) {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (!KEYS.includes(e.key as BrowseKey)) return;
+      if (total <= 0) return; // nada para navegar: deixa a tecla rolar a página
       e.preventDefault();
       setView((v) => browse(v, total, e.key as BrowseKey));
     }

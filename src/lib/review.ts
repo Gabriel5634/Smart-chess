@@ -39,7 +39,10 @@ export function winPct(s: Score): number {
   return 50 + 50 * winChance(scoreToCp(s));
 }
 
-/** Precisão de um lance (fórmula pública do Lichess). Entradas em % do ponto de vista de quem jogou. */
+/**
+ * Precisão de um lance (fórmula pública do Lichess, AccuracyPercent). Entradas em % do ponto de vista de quem jogou.
+ * O "+ 1" faz parte da fórmula do Lichess: é o bônus de incerteza pela análise imperfeita.
+ */
 export function moveAccuracy(before: number, after: number): number {
   const diff = Math.max(0, before - after);
   const raw = 103.1668100711649 * Math.exp(-0.04354415386753951 * diff) - 3.166924740191411 + 1;
@@ -63,7 +66,7 @@ export function isSacrifice(fen: string, uci: string): boolean {
   } catch {
     return false;
   }
-  if (m.piece === 'p' || m.piece === 'k') return false;
+  if ((m.piece === 'p' && !m.promotion) || m.piece === 'k') return false;
   const value = VALUE[m.promotion ?? m.piece];
   const captured = m.captured ? VALUE[m.captured] : 0;
   if (value - captured < 2) return false;
