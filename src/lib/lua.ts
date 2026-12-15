@@ -1,0 +1,193 @@
+/**
+ * A Lua, golden retriever do Smart Chess, comenta as partidas da aba História.
+ * As falas saem de modelos fixos: nada de fatos inventados, só o que está no tabuleiro
+ * e nos dados da partida.
+ */
+import { Chess } from 'chess.js';
+import { buildReview, gameAccuracy } from './review';
+import type { Classification, ReviewedMove } from './review';
+import { toAnalysisResults } from './history';
+import type { HistoryGame } from './history';
+
+export type LuaMood = 'feliz' | 'empolgada' | 'pensativa' | 'preocupada' | 'assustada' | 'comemorando';
+
+/** historic: sacrifício famoso de partida absurda que o Stockfish de hoje não aprova. */
+export type LuaMove = ReviewedMove & { historic: boolean };
+
+export const HISTORIC_INFO = { label: 'Histórico', symbol: '♛', color: '#b07cd8' };
+
+const DOUBTED: Classification[] = ['imprecisao', 'erro', 'perdido', 'capivarada'];
+
+export function reviewHistoryGame(g: HistoryGame): {
+  moves: LuaMove[];
+  accuracy: { white: number | null; black: number | null };
+} {
+  const r = buildReview(new Chess().fen(), g.moves, toAnalysisResults(g.evals));
+  const moves = r.moves.map((m) => ({
+    ...m,
+    historic: g.absurd && m.sacrifice && DOUBTED.includes(m.classification),
+  }));
+  const acc = (side: 'white' | 'black') =>
+    gameAccuracy(moves.filter((m) => m.mover === side && !m.historic).map((m) => m.accuracy));
+  return { moves, accuracy: { white: acc('white'), black: acc('black') } };
+}
+
+/** "Tal, Mihail" → "Tal"; "Carlsen,M" → "Carlsen"; "Comp Deep Blue" → "Deep Blue". */
+export function surname(name: string): string {
+  const s = (name.includes(',') ? name.split(',')[0] : name).trim().replace(/^Comp\s+/i, '');
+  return s || name.trim() || '?';
+}
+
+function hash(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/**
+ * Escolhe o modelo. Lances seguidos (ply, ply+1, ply+2) caem em modelos diferentes,
+ * porque a lista tem pelo menos 3 modelos e o índice anda de um em um.
+ */
+function pick(list: string[], id: string, ply: number): string {
+  return list[(hash(id) + ply) % list.length];
+}
+
+function fill(t: string, v: Record<string, string>): string {
+  return t.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
+}
+
+const TEXTS: Record<Classification | 'historic', string[]> = {
+  brilhante: [
+    'Au au au! {who} jogou {san} e entregou material de propósito. Que lance brilhante!',
+    'Meu rabo não para de abanar! {san} é brilhante: {who} sacrificou e funciona!',
+    'Uau! {who} achou {san}, um sacrifício brilhante. Isso é coisa de gênio!',
+  ],
+  otimo: [
+    '{who} achou {san}, o único lance bom aqui. Ótimo! Au!',
+    'Que faro! {san} era o lance certo e {who} não deixou escapar.',
+    '{san}! {who} viu o que quase ninguém veria. Lance ótimo!',
+  ],
+  melhor: [
+    '{who} jogou {san}. É exatamente o que o Stockfish jogaria!',
+    '{san} é o melhor lance. Muito bem, {who}!',
+    'Boa, {who}! {san} é perfeito nesta posição.',
+    '{who} escolheu {san}, o lance mais forte. Ganhei um petisco por acertar também!',
+  ],
+  excelente: [
+    '{san} é excelente, {who}. Quase igual ao melhor lance!',
+    '{who} jogou {san}. Lance excelente, bem pertinho do ideal.',
+    'Gostei de {san}, {who}! Muito bom mesmo.',
+  ],
+  bom: [
+    '{san} é um bom lance de {who}.{best}',
+    '{who} jogou {san}. Tudo certo por aqui.{best}',
+    'Lance bom, {who}: {san}.{best}',
+  ],
+  livro: [
+    '{who} jogou {san}, um lance de teoria. Isso está nos livros de abertura!',
+    '{san} é teoria conhecida. {who} sabe a abertura de cor.',
+    'Lance de livro: {san}. {who} está seguindo o caminho conhecido.',
+  ],
+  imprecisao: [
+    'Hmm... {san} é uma imprecisão de {who}.{best}',
+    'Minhas orelhas abaixaram um pouco: {san} não é o mais preciso, {who}.{best}',
+    '{who} jogou {san}. Dava para fazer melhor.{best}',
+  ],
+  erro: [
+    'Ai, ai... {san} é um erro de {who}.{best}',
+    '{who} escorregou com {san}. É um erro!{best}',
+    'Rosnado baixinho... {san} piora a posição de {who}.{best}',
+  ],
+  perdido: [
+    '{who} deixou passar a chance de punir o adversário com {san}.{best}',
+    'Ah não! {san} desperdiça a oportunidade, {who}.{best}',
+    '{who} jogou {san} e perdeu a chance de aproveitar o erro do outro.{best}',
+  ],
+  capivarada: [
+    'AU! {san} é uma capivarada de {who}! Até eu, que sou cachorra, vi essa!{best}',
+    'Escondi o focinho debaixo da pata... {san} é uma capivarada, {who}!{best}',
+    'Que susto! {who} jogou {san}, uma capivarada.{best}',
+  ],
+  historic: [
+    '{san}! {who} fez um sacrifício corajoso que ficou para a história. O Stockfish de hoje preferia {bestSan}, mas foi esse lance que deixou a partida famosa!',
+    'Esse é o lance que todo mundo lembra: {san}! O Stockfish acha {bestSan} mais forte, mas a coragem de {who} entrou para a história.',
+    '{who} jogou {san}, um sacrifício histórico! O computador prefere {bestSan}, mas na hora, do outro lado do tabuleiro, ninguém sabia defender.',
+  ],
+};
+
+const MOOD: Record<Classification, LuaMood> = {
+  brilhante: 'empolgada',
+  otimo: 'empolgada',
+  melhor: 'feliz',
+  excelente: 'feliz',
+  bom: 'feliz',
+  livro: 'feliz',
+  imprecisao: 'preocupada',
+  erro: 'preocupada',
+  perdido: 'preocupada',
+  capivarada: 'assustada',
+};
+
+const PIECE: Record<string, string> = { p: 'um peão', n: 'um cavalo', b: 'um bispo', r: 'uma torre', q: 'a dama' };
+const PROMO: Record<string, string> = { q: 'dama', r: 'torre', b: 'bispo', n: 'cavalo' };
+
+/** Frase extra para lances especiais: roque, promoção, en passant, captura e xeque. */
+function special(m: LuaMove): string {
+  const c = new Chess(m.fenBefore);
+  const mv = c.move({ from: m.from, to: m.to, promotion: m.uci[4] });
+  const out: string[] = [];
+  if (mv.isKingsideCastle()) out.push('Roque pequeno: o rei vai para um cantinho seguro.');
+  else if (mv.isQueensideCastle()) out.push('Roque grande: o rei se esconde do outro lado.');
+  if (mv.isEnPassant()) out.push('Captura en passant! O peão come o outro "de passagem".');
+  else if (mv.captured) out.push(`Captura ${PIECE[mv.captured]}!`);
+  if (mv.promotion) out.push(`O peão chegou ao fim e foi promovido a ${PROMO[mv.promotion]}!`);
+  if (c.isCheckmate()) out.push('Xeque-mate!');
+  else if (c.inCheck()) out.push('Xeque!');
+  return out.join(' ');
+}
+
+function intro(g: HistoryGame): string {
+  if (g.intro) return `Au au! Eu sou a Lua. ${g.intro}`;
+  const when = g.year ? ` em ${g.year}` : '';
+  const where = g.event ? ` no torneio ${g.event}` : '';
+  const site = g.site && g.site !== '?' && g.site !== g.event ? ` (${g.site})` : '';
+  return `Au au! Eu sou a Lua. Esta partida foi jogada${where}${site}${when}: ${surname(g.white)} com as brancas e ${surname(g.black)} com as pretas. Use as setas para andar pelos lances!`;
+}
+
+function ending(g: HistoryGame, last: LuaMove): { text: string; mate: boolean } {
+  const c = new Chess(last.fenAfter);
+  if (c.isCheckmate()) {
+    return { text: `Fim de jogo: ${surname(last.mover === 'white' ? g.white : g.black)} deu xeque-mate! Au au au!`, mate: true };
+  }
+  if (g.result === '1/2-1/2') {
+    const why = c.isStalemate() ? ' por afogamento' : '';
+    return { text: `A partida terminou em empate${why}. Os dois jogaram bem!`, mate: false };
+  }
+  const winner = g.result === '1-0' ? g.white : g.black;
+  const loser = g.result === '1-0' ? g.black : g.white;
+  return { text: `${surname(loser)} abandonou a partida. Vitória de ${surname(winner)}!`, mate: false };
+}
+
+/** ply 0 = introdução; ply n = fala do n-ésimo lance (e, no último, a fala final). */
+export function luaSays(g: HistoryGame, moves: LuaMove[], ply: number): { text: string; mood: LuaMood } {
+  if (ply <= 0 || moves.length === 0) return { text: intro(g), mood: 'pensativa' };
+  const m = moves[Math.min(ply, moves.length) - 1];
+  const who = surname(m.mover === 'white' ? g.white : g.black);
+  const showBest = m.bestSan && m.bestSan !== m.san ? m.bestSan : null;
+  const key = m.historic ? 'historic' : m.classification;
+  const text = fill(pick(TEXTS[key], g.id, ply), {
+    who,
+    san: m.san,
+    bestSan: m.bestSan ?? '',
+    best: showBest ? ` O melhor era ${showBest}.` : '',
+  });
+  const extra = special(m);
+  let out = extra ? `${extra} ${text}` : text;
+  let mood: LuaMood = m.historic ? 'empolgada' : MOOD[m.classification];
+  if (m.ply === moves.length && ply >= moves.length) {
+    const end = ending(g, m);
+    out = `${out} ${end.text}`;
+    if (end.mate) mood = 'comemorando';
+  }
+  return { text: out, mood };
+}

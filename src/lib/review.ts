@@ -184,6 +184,8 @@ export type ReviewedMove = {
   fenBefore: string;
   fenAfter: string;
   classification: Classification;
+  /** O lance entrega material (ver isSacrifice). */
+  sacrifice: boolean;
   accuracy: number;
   bestUci: string;
   bestSan: string | null;
@@ -262,11 +264,12 @@ export class ReviewBuilder {
     const wa = mine(after.score);
     const second = before.lines?.[1];
     const secondLoss = second ? Math.max(0, wb - mine(second.score)) / 100 : null;
+    const sacrifice = isSacrifice(fenBefore, uci);
     const classification = classify({
       loss: Math.max(0, wb - wa) / 100,
       isBest: uci === before.bestMove,
       secondLoss,
-      sacrifice: isSacrifice(fenBefore, uci),
+      sacrifice,
       book: i < this.bookN,
       winBefore: wb / 100,
       winAfter: wa / 100,
@@ -289,6 +292,7 @@ export class ReviewBuilder {
       fenBefore,
       fenAfter: c.fen(),
       classification,
+      sacrifice,
       accuracy,
       bestUci: before.bestMove,
       bestSan,
