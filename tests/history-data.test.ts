@@ -11,7 +11,8 @@ const DIR = path.resolve(__dirname, '../public/history');
 const index = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8')) as HistoryEntry[];
 const games = index.map((e) => JSON.parse(fs.readFileSync(path.join(DIR, 'games', `${e.id}.json`), 'utf8')) as HistoryGame);
 
-describe('dados da História', () => {
+// Refaz as 1000 partidas no chess.js: precisa de mais tempo que o padrão de 5 s.
+describe('dados da História', { timeout: 30_000 }, () => {
   it('1000 partidas, ids únicos e seguros, cotas cheias', () => {
     expect(index).toHaveLength(1000);
     expect(new Set(index.map((e) => e.id)).size).toBe(1000);
