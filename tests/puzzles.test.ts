@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { PuzzleSession, pickPuzzle, bucketKey } from '../src/lib/puzzles';
+import { PuzzleSession, pickPuzzle, bucketKey, loadBucket } from '../src/lib/puzzles';
 import type { Puzzle } from '../src/lib/puzzles';
 
 // Pretas jogam Cf6?? e as brancas dão mate com Dxf7.
@@ -118,5 +118,37 @@ describe('pickPuzzle', () => {
     }));
     expect((await pickPuzzle(1100, 'pin')).id).toBe('b');
     expect((await pickPuzzle(1100, 'fork', new Set(['a']))).id).toBe('c');
+  });
+});
+
+describe('loadBucket: falhas e validação', () => {
+  it('does not cache a failed request; retries after the network comes back', async () => {
+    let online = false;
+    const good: Puzzle[] = [{ ...scholar, id: 'z', rating: 2050, themes: [] }];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (!online) throw new TypeError('Failed to fetch');
+      const name = url.split('/').pop()!;
+      return { ok: true, json: async () => (name === 'r2000.json' ? good : []) } as Response;
+    }));
+    await expect(loadBucket(2000)).rejects.toThrow();
+    online = true;
+    expect((await loadBucket(2000)).map((p) => p.id)).toEqual(['z']);
+  });
+
+  it('drops malformed puzzles from the file', async () => {
+    const raw = [
+      { ...scholar, id: 'ok', rating: 2250, themes: [] },
+      { id: 'semfen', rating: 2250, moves: ['e2e4', 'e7e5'], themes: [] },
+      { ...scholar, id: 'fenruim', fen: 'lixo', rating: 2250, themes: [] },
+      { ...scholar, id: 'curto', moves: ['e2e4'], rating: 2250, themes: [] },
+      null,
+    ];
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => raw }) as Response));
+    expect((await loadBucket(2200)).map((p) => p.id)).toEqual(['ok']);
+  });
+
+  it('a non-array file is an error, not an empty bucket', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ oops: 1 }) }) as Response));
+    await expect(loadBucket(2400)).rejects.toThrow();
   });
 });

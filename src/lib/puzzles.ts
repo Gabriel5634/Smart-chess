@@ -106,33 +106,71 @@ export function bucketKey(rating: number): number {
   return Math.min(MAX_KEY, Math.max(MIN, k));
 }
 
+/** Confere se o problema tem o formato certo e uma posição válida. */
+function isValidPuzzle(p: unknown): p is Puzzle {
+  if (!p || typeof p !== 'object') return false;
+  const x = p as Record<string, unknown>;
+  if (
+    typeof x.id !== 'string' ||
+    typeof x.fen !== 'string' ||
+    typeof x.rating !== 'number' ||
+    !Array.isArray(x.themes) ||
+    !Array.isArray(x.moves) ||
+    x.moves.length < 2 ||
+    !x.moves.every((m) => typeof m === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))
+  ) {
+    return false;
+  }
+  try {
+    new Chess(x.fen);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Carrega uma faixa de rating. Uma falha não fica guardada: o próximo pedido tenta de novo. */
 export function loadBucket(rating: number): Promise<Puzzle[]> {
   const key = bucketKey(rating);
   let p = cache.get(key);
   if (!p) {
     const url = `${import.meta.env.BASE_URL}puzzles/r${String(key).padStart(4, '0')}.json`;
     p = fetch(url)
-      .then((r) => (r.ok ? (r.json() as Promise<Puzzle[]>) : []))
-      .catch(() => []);
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status} em ${url}`);
+        return r.json() as Promise<unknown>;
+      })
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error(`Arquivo de problemas inválido: ${url}`);
+        return data.filter(isValidPuzzle);
+      });
     cache.set(key, p);
+    p.catch(() => cache.delete(key));
   }
   return p;
 }
 
-async function inRange(rating: number, spread: number): Promise<Puzzle[]> {
+async function inRange(rating: number, spread: number): Promise<{ puzzles: Puzzle[]; failed: boolean }> {
   const keys = new Set<number>();
   for (let r = rating - spread; r <= rating + spread + STEP; r += STEP) {
     keys.add(bucketKey(Math.min(r, rating + spread)));
   }
-  const lists = await Promise.all([...keys].map((k) => loadBucket(k)));
-  return lists.flat().filter((p) => Math.abs(p.rating - rating) <= spread);
+  const results = await Promise.allSettled([...keys].map((k) => loadBucket(k)));
+  const lists = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  return {
+    puzzles: lists.flat().filter((p) => Math.abs(p.rating - rating) <= spread),
+    failed: results.some((r) => r.status === 'rejected'),
+  };
 }
 
 export async function pickPuzzle(rating: number, theme?: string, exclude?: Set<string>): Promise<Puzzle> {
   const ok = (p: Puzzle) => (!theme || p.themes.includes(theme)) && !exclude?.has(p.id);
+  let failed = false;
   for (const spread of [150, 300, 600, 2400]) {
-    const options = (await inRange(rating, spread)).filter(ok);
+    const r = await inRange(rating, spread);
+    failed ||= r.failed;
+    const options = r.puzzles.filter(ok);
     if (options.length) return options[Math.floor(Math.random() * options.length)];
   }
-  throw new Error('Nenhum problema encontrado');
+  throw new Error(failed ? 'Falha ao baixar os problemas. Verifique a conexão.' : 'Nenhum problema encontrado');
 }
