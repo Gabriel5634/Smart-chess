@@ -12,7 +12,7 @@ import { playSound, soundForMove } from '../lib/sound';
 import { useBrowse } from '../lib/browse';
 
 type Color = 'white' | 'black';
-type Over = { result: GameResult; reason: string; gameId: string };
+type Over = { result: GameResult; reason: string; gameId: string; saved: boolean };
 
 function kingSquare(chess: Chess): string | null {
   if (!chess.inCheck()) return null;
@@ -39,6 +39,7 @@ export default function Play() {
   const [lastMove, setLastMove] = useState<[string, string] | undefined>();
   const [thinking, setThinking] = useState(false);
   const [over, setOver] = useState<Over | null>(null);
+  const [engineError, setEngineError] = useState<string | null>(null);
   const [history, setHistory] = useState<Move[]>([]);
   const [view, setView] = useBrowse(history.length);
   const prevView = useRef<number | null>(null);
@@ -78,12 +79,12 @@ export default function Play() {
     c.setHeader('White', user === 'white' ? 'Você' : `Stockfish nível ${lvl.level}`);
     c.setHeader('Black', user === 'black' ? 'Você' : `Stockfish nível ${lvl.level}`);
     c.setHeader('Result', result);
-    const g = addGame({ pgn: c.pgn(), level, userColor: user, result, reason });
+    const { game: g, saved } = addGame({ pgn: c.pgn(), level, userColor: user, result, reason });
     if (resigned) playSound('end');
     token.current++;
     engine.current?.stop();
     setThinking(false);
-    setOver({ result, reason, gameId: g.id });
+    setOver({ result, reason, gameId: g.id, saved });
     return true;
   }
 
@@ -92,10 +93,19 @@ export default function Play() {
     const c = chess.current;
     const lvl = LEVELS[level - 1];
     setThinking(true);
-    const uci =
-      Math.random() < lvl.randomMoveChance
-        ? await new Promise<string>((r) => setTimeout(() => r(pickRandomMove(c.fen())), 300))
-        : await engine.current!.play(c.fen(), lvl.skill, lvl.movetimeMs);
+    setEngineError(null);
+    let uci: string;
+    try {
+      uci =
+        Math.random() < lvl.randomMoveChance
+          ? await new Promise<string>((r) => setTimeout(() => r(pickRandomMove(c.fen())), 300))
+          : await engine.current!.play(c.fen(), lvl.skill, lvl.movetimeMs);
+    } catch (err) {
+      if (my !== token.current) return;
+      setThinking(false);
+      setEngineError(err instanceof Error ? err.message : 'O Stockfish falhou.');
+      return;
+    }
     if (my !== token.current) return;
     setThinking(false);
     if (!uci) return;
@@ -109,6 +119,7 @@ export default function Play() {
     token.current++;
     engine.current?.stop();
     setThinking(false);
+    setEngineError(null);
   }
 
   function start() {
@@ -235,6 +246,14 @@ export default function Play() {
                     : ''}
             </div>
             {check && !over && <div className="feedback bad">Xeque!</div>}
+            {engineError && !over && (
+              <div role="alert" style={{ marginTop: '0.5rem' }}>
+                <div className="feedback bad">{engineError}</div>
+                <button className="primary" style={{ marginTop: '0.4rem' }} onClick={() => void engineMove(userColor)}>
+                  Tentar de novo
+                </button>
+              </div>
+            )}
           </div>
           <div className="card row">
             <button onClick={undo} disabled={!canUndo}>
@@ -258,9 +277,20 @@ export default function Play() {
           {over && (
             <div className="card" role="dialog" aria-label="Fim de partida">
               <div className="feedback">{resultText(over, userColor)}</div>
-              <p className="muted">A partida foi salva.</p>
+              {over.saved ? (
+                <p className="muted">A partida foi salva.</p>
+              ) : (
+                <p className="feedback bad">
+                  Não foi possível salvar a partida (armazenamento do navegador cheio). Apague partidas antigas em
+                  Analisar.
+                </p>
+              )}
               <div className="row">
-                <button className="primary" onClick={() => navigate(`/analisar/${over.gameId}`)}>
+                <button className="primary" onClick={() =>
+                    over.saved
+                      ? navigate(`/analisar/${over.gameId}`)
+                      : navigate('/analisar/pgn', { state: { pgn: chess.current.pgn() } })
+                  }>
                   Analisar esta partida
                 </button>
                 <button onClick={start}>Jogar de novo</button>

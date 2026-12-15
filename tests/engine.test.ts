@@ -1,0 +1,89 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { Engine, EngineError } from '../src/lib/engine';
+
+const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+/** Worker falso: responde ao protocolo UCI, a menos que mandem ficar calado. */
+class FakeWorker {
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  onerror: ((e: Event) => void) | null = null;
+  onmessageerror: ((e: MessageEvent) => void) | null = null;
+  sent: string[] = [];
+  silent = false;
+  terminated = false;
+  constructor(private mode: 'ok' | 'silent-search' | 'crash-on-go' | 'dead' = 'ok') {}
+  private say(line: string) {
+    queueMicrotask(() => this.onmessage?.({ data: line } as MessageEvent));
+  }
+  postMessage(cmd: string) {
+    this.sent.push(cmd);
+    if (this.mode === 'dead') return;
+    if (cmd === 'uci') this.say('uciok');
+    if (cmd === 'isready') this.say('readyok');
+    if (cmd.startsWith('go')) {
+      if (this.mode === 'silent-search') return;
+      if (this.mode === 'crash-on-go') {
+        queueMicrotask(() => this.onerror?.(new Event('error')));
+        return;
+      }
+      this.say('info depth 5 multipv 1 score cp 20 pv e2e4');
+      this.say('bestmove e2e4');
+    }
+  }
+  terminate() {
+    this.terminated = true;
+  }
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe('Engine robustness', () => {
+  it('analyzes with a healthy worker', async () => {
+    const e = Engine.create(() => new FakeWorker() as unknown as Worker);
+    const r = await e.analyze(FEN, 5);
+    expect(r.bestMove).toBe('e2e4');
+  });
+
+  it('rejects when the worker crashes and restarts on next request', async () => {
+    const made: FakeWorker[] = [];
+    const modes = ['crash-on-go', 'ok'] as const;
+    const e = Engine.create(() => {
+      const w = new FakeWorker(modes[made.length] ?? 'ok');
+      made.push(w);
+      return w as unknown as Worker;
+    });
+    await expect(e.analyze(FEN, 5)).rejects.toBeInstanceOf(EngineError);
+    expect(made[0].terminated).toBe(true);
+    const r = await e.analyze(FEN, 5);
+    expect(r.bestMove).toBe('e2e4');
+    expect(made).toHaveLength(2);
+  });
+
+  it('rejects on timeout when the engine goes silent', async () => {
+    vi.useFakeTimers();
+    const e = Engine.create(() => new FakeWorker('silent-search') as unknown as Worker, {
+      initMs: 1000,
+      searchMs: 5000,
+    });
+    const p = e.analyze(FEN, 5);
+    const check = expect(p).rejects.toBeInstanceOf(EngineError);
+    await vi.advanceTimersByTimeAsync(6000);
+    await check;
+  });
+
+  it('rejects when the engine never finishes starting (wasm not loaded)', async () => {
+    vi.useFakeTimers();
+    const e = Engine.create(() => new FakeWorker('dead') as unknown as Worker, { initMs: 1000, searchMs: 5000 });
+    const p = e.play(FEN, 0, 100);
+    const check = expect(p).rejects.toBeInstanceOf(EngineError);
+    await vi.advanceTimersByTimeAsync(1500);
+    await check;
+  });
+
+  it('rejects when the worker cannot even be created', async () => {
+    const e = Engine.create(() => {
+      throw new Error('sem suporte');
+    });
+    await expect(e.analyze(FEN, 5)).rejects.toBeInstanceOf(EngineError);
+  });
+});

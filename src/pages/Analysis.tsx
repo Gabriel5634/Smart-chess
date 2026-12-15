@@ -13,7 +13,7 @@ import { parsePgnSafe } from '../lib/analysis';
 import { CLASS_INFO, CLASS_ORDER, reviewGame } from '../lib/review';
 import type { GameReview, ReviewedMove } from '../lib/review';
 import { playSound, soundForMove } from '../lib/sound';
-import { getGame, getGames } from '../lib/storage';
+import { deleteGame, exportData, getGame, getGames, importData } from '../lib/storage';
 
 const START = new Chess().fen();
 const DEPTHS = [10, 14, 18];
@@ -55,7 +55,37 @@ function GamePicker() {
   const navigate = useNavigate();
   const [pgn, setPgn] = useState('');
   const [error, setError] = useState('');
-  const games = getGames();
+  const [games, setGames] = useState(getGames);
+  const [backupMsg, setBackupMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function remove(id: string) {
+    if (!window.confirm('Apagar esta partida? Não dá para desfazer.')) return;
+    deleteGame(id);
+    setGames(getGames());
+  }
+
+  function exportBackup() {
+    const blob = new Blob([exportData()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smart-chess-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupMsg({ ok: true, text: 'Backup baixado.' });
+  }
+
+  async function importBackup(file: File | undefined) {
+    if (!file) return;
+    if (!window.confirm('Importar substitui as partidas e o rating atuais por os do arquivo. Continuar?')) return;
+    const r = importData(await file.text());
+    if (r.ok) {
+      setGames(getGames());
+      setBackupMsg({ ok: true, text: `Backup importado: ${r.games} ${r.games === 1 ? 'partida importada' : 'partidas importadas'}.` });
+    } else {
+      setBackupMsg({ ok: false, text: r.error });
+    }
+  }
   return (
     <section className="page">
       <h1>Analisar</h1>
@@ -69,14 +99,47 @@ function GamePicker() {
           )}
           <ul className="gamelist">
             {games.map((g) => (
-              <li key={g.id}>
-                <button onClick={() => navigate(`/analisar/${g.id}`)}>
+              <li key={g.id} className="row" style={{ flexWrap: 'nowrap' }}>
+                <button style={{ flex: 1 }} onClick={() => navigate(`/analisar/${g.id}`)}>
                   {new Date(g.date).toLocaleString('pt-BR')} · nível {g.level} · você de{' '}
                   {g.userColor === 'white' ? 'brancas' : 'pretas'} · {g.result} ({g.reason})
+                </button>
+                <button
+                  aria-label={`Apagar partida de ${new Date(g.date).toLocaleString('pt-BR')}`}
+                  title="Apagar partida"
+                  onClick={() => remove(g.id)}
+                >
+                  🗑
                 </button>
               </li>
             ))}
           </ul>
+          <h3>Backup</h3>
+          <p className="muted" style={{ fontSize: '0.9rem' }}>
+            Seu progresso fica só neste navegador. Baixe um backup para não perder nada ou para levar a outro
+            computador.
+          </p>
+          <div className="row">
+            <button onClick={exportBackup}>Exportar backup</button>
+            <label className="button-like">
+              Importar backup
+              <input
+                type="file"
+                accept="application/json,.json"
+                aria-label="Importar backup"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  void importBackup(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+          {backupMsg && (
+            <p className={backupMsg.ok ? 'feedback ok' : 'feedback bad'} role="status">
+              {backupMsg.text}
+            </p>
+          )}
         </div>
         <div className="side card">
           <h2 style={{ marginTop: 0 }}>Colar PGN</h2>
@@ -115,6 +178,8 @@ function Analyzer({ source }: { source: Source }) {
   const [depth, setDepth] = useState(14);
   const [review, setReview] = useState<GameReview | null>(null);
   const [progress, setProgress] = useState(0);
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [variation, setVariation] = useState<{ base: number; moves: string[] } | null>(null);
   const [live, setLive] = useState<{ fen: string; r: AnalysisResult } | null>(null);
   const [orientation, setOrientation] = useState(source.orientation);
@@ -138,6 +203,7 @@ function Analyzer({ source }: { source: Source }) {
     let cancelled = false;
     setReview(null);
     setProgress(0);
+    setEngineError(null);
     const wrapped = {
       analyze: async (fen: string, d: number, n?: number) => {
         if (cancelled) throw new Error('cancelado');
@@ -154,12 +220,15 @@ function Analyzer({ source }: { source: Source }) {
         setReview(partial);
       },
       source.startFen,
-    ).catch(() => undefined);
+    ).catch((err: unknown) => {
+      if (cancelled) return;
+      setEngineError(err instanceof Error ? err.message : 'O Stockfish falhou.');
+    });
     return () => {
       cancelled = true;
       batch.current?.stop();
     };
-  }, [source, depth]);
+  }, [source, depth, attempt]);
 
   const varFen = useMemo(() => {
     if (!variation) return null;
@@ -177,11 +246,16 @@ function Analyzer({ source }: { source: Source }) {
     if (mainEval) return;
     let stale = false;
     setLive(null);
-    liveEngine.current?.analyze(fen, depth).then((r) => !stale && setLive({ fen, r }));
+    liveEngine.current
+      ?.analyze(fen, depth)
+      .then((r) => !stale && setLive({ fen, r }))
+      .catch((err: unknown) => {
+        if (!stale) setEngineError(err instanceof Error ? err.message : 'O Stockfish falhou.');
+      });
     return () => {
       stale = true;
     };
-  }, [fen, depth, mainEval]);
+  }, [fen, depth, mainEval, attempt]);
 
   const shown: Partial<AnalysisResult> = mainEval ?? (live && live.fen === fen ? live.r : {});
 
@@ -272,7 +346,7 @@ function Analyzer({ source }: { source: Source }) {
   const badge = move
     ? { square: move.to, symbol: CLASS_INFO[move.classification].symbol, color: CLASS_INFO[move.classification].color }
     : undefined;
-  const analyzing = source.moves.length > 0 && progress < total;
+  const analyzing = source.moves.length > 0 && progress < total && !engineError;
 
   return (
     <section className="page">
@@ -290,6 +364,17 @@ function Analyzer({ source }: { source: Source }) {
           />
         </div>
         <div className="side">
+          {engineError && (
+            <div className="card" role="alert">
+              <div className="feedback bad">{engineError}</div>
+              <button className="primary" style={{ marginTop: '0.4rem' }} onClick={() => {
+                  setEngineError(null);
+                  setAttempt((a) => a + 1);
+                }}>
+                Tentar de novo
+              </button>
+            </div>
+          )}
           {source.moves.length > 0 && (
             <div className="card">
               <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>

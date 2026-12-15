@@ -31,49 +31,138 @@ function terminalScore(fen: string): Score {
   return { cp: 0 };
 }
 
-type Job = { onLine: (line: string) => void };
+type Job = { onLine: (line: string) => void; fail: (err: EngineError) => void };
 
-/** Stockfish em Web Worker. Um pedido por vez; um novo pedido interrompe o anterior. */
+/** Falha do motor: o Worker quebrou, não carregou ou parou de responder. */
+export class EngineError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EngineError';
+  }
+}
+
+export type EngineTimeouts = {
+  /** Tempo máximo para o motor iniciar (carregar o WASM e responder ao UCI). */
+  initMs: number;
+  /** Folga máxima de uma busca. A espera de `play` é o `movetime` somado a esta folga. */
+  searchMs: number;
+};
+
+const DEFAULT_TIMEOUTS: EngineTimeouts = { initMs: 30_000, searchMs: 120_000 };
+
+/**
+ * Stockfish em Web Worker. Um pedido por vez; um novo pedido interrompe o anterior.
+ * Se o Worker falhar ou ficar mudo, o pedido é rejeitado com EngineError
+ * e o próximo pedido cria um Worker novo.
+ */
 export class Engine {
-  private worker: Worker;
-  private ready: Promise<void>;
+  private worker: Worker | null = null;
+  private ready: Promise<void> = Promise.resolve();
   private queue: Promise<unknown> = Promise.resolve();
   private job: Job | null = null;
   private busy = false;
+  private closed = false;
 
-  private constructor(worker: Worker) {
-    this.worker = worker;
-    this.worker.onmessage = (e: MessageEvent) => {
+  private constructor(
+    private factory: () => Worker,
+    private timeouts: EngineTimeouts,
+  ) {}
+
+  static create(
+    factory: () => Worker = () => new Worker(ENGINE_URL),
+    timeouts: Partial<EngineTimeouts> = {},
+  ): Engine {
+    return new Engine(factory, { ...DEFAULT_TIMEOUTS, ...timeouts });
+  }
+
+  /** Cria o Worker e faz o aperto de mão UCI, se ainda não houver um Worker vivo. */
+  private boot(): Promise<void> {
+    if (this.worker) return this.ready;
+    let w: Worker;
+    try {
+      w = this.factory();
+    } catch {
+      return Promise.reject(new EngineError('Não foi possível iniciar o Stockfish neste navegador.'));
+    }
+    this.worker = w;
+    w.onmessage = (e: MessageEvent) => {
+      if (w !== this.worker) return;
       const text = typeof e.data === 'string' ? e.data : String(e.data);
       for (const line of text.split('\n')) this.job?.onLine(line.trim());
     };
-    this.ready = this.request('uci', (l) => l === 'uciok').then(() =>
-      this.request('isready', (l) => l === 'readyok'),
-    ).then(() => undefined);
+    w.onerror = (e) => {
+      e?.preventDefault?.();
+      if (w === this.worker) this.crash('O Stockfish parou de funcionar.');
+    };
+    w.onmessageerror = () => {
+      if (w === this.worker) this.crash('O Stockfish enviou uma mensagem inválida.');
+    };
+    this.ready = this.request('uci', (l) => l === 'uciok', this.timeouts.initMs)
+      .then(() => this.request('isready', (l) => l === 'readyok', this.timeouts.initMs))
+      .then(() => undefined);
+    return this.ready;
   }
 
-  static create(): Engine {
-    return new Engine(new Worker(ENGINE_URL));
+  /** Descarta o Worker atual e rejeita o pedido em andamento. */
+  private crash(message: string) {
+    const job = this.job;
+    this.job = null;
+    this.busy = false;
+    try {
+      this.worker?.terminate();
+    } catch {
+      /* já morto */
+    }
+    this.worker = null;
+    job?.fail(new EngineError(message));
   }
 
-  private request(cmd: string, done: (line: string) => boolean): Promise<string> {
-    return new Promise((resolve) => {
+  private post(cmd: string) {
+    this.worker?.postMessage(cmd);
+  }
+
+  /** Espera uma linha que satisfaça `done`; rejeita se o tempo acabar ou o motor quebrar. */
+  private expect<T>(
+    timeoutMs: number,
+    send: () => void,
+    handle: (line: string, resolve: (v: T) => void) => void,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(
+        () => this.crash('O Stockfish não respondeu a tempo.'),
+        timeoutMs,
+      );
       this.job = {
-        onLine: (line) => {
-          if (done(line)) {
+        onLine: (line) =>
+          handle(line, (v) => {
+            clearTimeout(timer);
             this.job = null;
-            resolve(line);
-          }
+            resolve(v);
+          }),
+        fail: (err) => {
+          clearTimeout(timer);
+          reject(err);
         },
       };
-      this.worker.postMessage(cmd);
+      send();
     });
   }
 
+  private request(cmd: string, done: (line: string) => boolean, timeoutMs: number): Promise<string> {
+    return this.expect<string>(
+      timeoutMs,
+      () => this.post(cmd),
+      (line, resolve) => {
+        if (done(line)) resolve(line);
+      },
+    );
+  }
+
   private run<T>(task: () => Promise<T>): Promise<T> {
-    if (this.busy) this.worker.postMessage('stop');
+    if (this.busy) this.post('stop');
     const next = this.queue.then(async () => {
-      await this.ready;
+      if (this.closed) throw new EngineError('O motor foi encerrado.');
+      await this.boot();
       this.busy = true;
       try {
         return await task();
@@ -85,62 +174,70 @@ export class Engine {
     return next;
   }
 
-  private search(fen: string, go: string): Promise<AnalysisResult> {
-    return new Promise((resolve) => {
-      const lines = new Map<number, EngineLine>();
-      this.job = {
-        onLine: (line) => {
-          const info = parseInfo(line);
-          if (info) {
-            lines.set(info.multipv, { score: info.score, pv: info.pv });
-            return;
-          }
-          if (line.startsWith('bestmove')) {
-            this.job = null;
-            const best = parseBestMove(line);
-            if (!best) {
-              const score = terminalScore(fen);
-              resolve({ score, pv: [], bestMove: '', lines: [{ score, pv: [] }] });
-              return;
-            }
-            const sorted = [...lines.entries()]
-              .sort((a, b) => a[0] - b[0])
-              .map(([, l]) => ({ score: toWhite(l.score, fen), pv: l.pv }));
-            const top = sorted[0] ?? { score: { cp: 0 }, pv: [best] };
-            resolve({ score: top.score, pv: top.pv.length ? top.pv : [best], bestMove: best, lines: sorted.length ? sorted : [top] });
-          }
-        },
-      };
-      this.worker.postMessage(`position fen ${fen}`);
-      this.worker.postMessage(go);
-    });
+  private search(fen: string, go: string, timeoutMs: number): Promise<AnalysisResult> {
+    const lines = new Map<number, EngineLine>();
+    return this.expect<AnalysisResult>(
+      timeoutMs,
+      () => {
+        this.post(`position fen ${fen}`);
+        this.post(go);
+      },
+      (line, resolve) => {
+        const info = parseInfo(line);
+        if (info) {
+          lines.set(info.multipv, { score: info.score, pv: info.pv });
+          return;
+        }
+        if (!line.startsWith('bestmove')) return;
+        const best = parseBestMove(line);
+        if (!best) {
+          const score = terminalScore(fen);
+          resolve({ score, pv: [], bestMove: '', lines: [{ score, pv: [] }] });
+          return;
+        }
+        const sorted = [...lines.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .map(([, l]) => ({ score: toWhite(l.score, fen), pv: l.pv }));
+        const top = sorted[0] ?? { score: { cp: 0 }, pv: [best] };
+        resolve({
+          score: top.score,
+          pv: top.pv.length ? top.pv : [best],
+          bestMove: best,
+          lines: sorted.length ? sorted : [top],
+        });
+      },
+    );
   }
 
   /** Avalia a posição. Avaliação sempre do ponto de vista das brancas. */
   analyze(fen: string, depth: number, multipv = 1): Promise<AnalysisResult> {
     return this.run(() => {
-      this.worker.postMessage('setoption name Skill Level value 20');
-      this.worker.postMessage(`setoption name MultiPV value ${multipv}`);
-      return this.search(fen, `go depth ${depth}`);
+      this.post('setoption name Skill Level value 20');
+      this.post(`setoption name MultiPV value ${multipv}`);
+      return this.search(fen, `go depth ${depth}`, this.timeouts.searchMs);
     });
   }
 
   /** Escolhe um lance (UCI) com força limitada. */
   play(fen: string, skill: number, movetimeMs: number): Promise<string> {
     return this.run(async () => {
-      this.worker.postMessage(`setoption name Skill Level value ${skill}`);
-      this.worker.postMessage('setoption name MultiPV value 1');
-      const r = await this.search(fen, `go movetime ${movetimeMs}`);
+      this.post(`setoption name Skill Level value ${skill}`);
+      this.post('setoption name MultiPV value 1');
+      const r = await this.search(fen, `go movetime ${movetimeMs}`, movetimeMs + this.timeouts.searchMs);
       return r.bestMove;
     });
   }
 
   stop(): void {
-    if (this.busy) this.worker.postMessage('stop');
+    if (this.busy) this.post('stop');
   }
 
   terminate(): void {
+    this.closed = true;
+    const job = this.job;
     this.job = null;
-    this.worker.terminate();
+    this.worker?.terminate();
+    this.worker = null;
+    job?.fail(new EngineError('O motor foi encerrado.'));
   }
 }

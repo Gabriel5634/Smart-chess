@@ -114,3 +114,6 @@ textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace;
   flex: 0 0 auto; width: 2.2rem; height: 2.2rem; border-radius: 50%; color: #fff; font-weight: 800;
   display: flex; align-items: center; justify-content: center;
 }
+
+.button-like { display: inline-block; padding: 0.45rem 0.8rem; border-radius: 8px; border: 1px solid #3a4452; background: var(--panel-2); color: var(--text); cursor: pointer; }
+.button-like:hover { border-color: var(--accent); }
