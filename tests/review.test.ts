@@ -123,3 +123,31 @@ describe('reviewGame', () => {
     expect(Number.isNaN(r.accuracy.black)).toBe(false);
   });
 });
+
+describe('reviewGame incremental', () => {
+  it('reuses already-built move entries across progress ticks', async () => {
+    const sans = ['e4', 'e5', 'Nf3'];
+    const r: AnalysisResult = { score: { cp: 20 }, pv: ['g1f3'], bestMove: 'g1f3', lines: [{ score: { cp: 20 }, pv: ['g1f3'] }] };
+    const fake = { analyze: async () => r } as unknown as Engine;
+    const ticks: import('../src/lib/review').GameReview[] = [];
+    await reviewGame(fake, sans, 10, (_d, _t, p) => ticks.push(p));
+    expect(ticks[ticks.length - 1].moves[0]).toBe(ticks[1].moves[0]);
+    expect(ticks[1].positions).not.toBe(ticks[2].positions);
+  });
+});
+
+describe('buildReview from custom FEN with mate scores', () => {
+  it('black to move, no book, no NaN, correct movers', async () => {
+    const { buildReview } = await import('../src/lib/review');
+    const fen = '6k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1';
+    const sans = ['h6', 'Rd8#'];
+    const mk = (score: import('../src/lib/engine').Score, best: string): AnalysisResult => ({ score, pv: best ? [best] : [], bestMove: best, lines: [{ score, pv: [best] }] });
+    const r = buildReview(fen, sans, [mk({ mate: 1 }, 'g8f8'), mk({ mate: 1 }, 'd1d8'), mk({ cp: 100000 }, '')]);
+    expect(r.moves.map((m) => m.mover)).toEqual(['black', 'white']);
+    expect(r.moves.some((m) => m.classification === 'livro')).toBe(false);
+    expect(r.moves[1].classification).toBe('melhor');
+    for (const m of r.moves) expect(Number.isNaN(m.accuracy)).toBe(false);
+    expect(Number.isNaN(r.accuracy.white!)).toBe(false);
+    expect(Number.isNaN(r.accuracy.black!)).toBe(false);
+  });
+});

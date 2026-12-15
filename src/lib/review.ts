@@ -208,24 +208,51 @@ function emptyCounts(): Record<Classification, number> {
   return Object.fromEntries(CLASS_ORDER.map((c) => [c, 0])) as Record<Classification, number>;
 }
 
-export function buildReview(startFen: string, sanMoves: string[], positions: AnalysisResult[]): GameReview {
-  const c = new Chess(startFen);
-  const bookN = bookPlies(startFen, sanMoves);
-  const moves: ReviewedMove[] = [];
-  const acc = { white: [] as number[], black: [] as number[] };
-  const counts = { white: emptyCounts(), black: emptyCounts() };
-  let prevTo: string | null = null;
-  let prevClass: Classification | null = null;
+/** Monta a revisão lance a lance: cada lance é calculado uma vez, quando chega a posição seguinte. */
+export class ReviewBuilder {
+  private c: Chess;
+  private bookN: number;
+  private positions: AnalysisResult[] = [];
+  private moves: ReviewedMove[] = [];
+  private acc = { white: [] as number[], black: [] as number[] };
+  private counts = { white: emptyCounts(), black: emptyCounts() };
+  private prevTo: string | null = null;
+  private prevClass: Classification | null = null;
 
-  for (let i = 0; i < sanMoves.length && i + 1 < positions.length; i++) {
+  constructor(
+    startFen: string,
+    private sanMoves: string[],
+  ) {
+    this.c = new Chess(startFen);
+    this.bookN = bookPlies(startFen, sanMoves);
+  }
+
+  add(position: AnalysisResult): GameReview {
+    this.positions.push(position);
+    const i = this.positions.length - 2;
+    if (i >= 0 && i < this.sanMoves.length) this.step(i);
+    return this.snapshot();
+  }
+
+  snapshot(): GameReview {
+    return {
+      positions: this.positions.slice(),
+      moves: this.moves.slice(),
+      accuracy: { white: gameAccuracy(this.acc.white), black: gameAccuracy(this.acc.black) },
+      counts: { white: { ...this.counts.white }, black: { ...this.counts.black } },
+    };
+  }
+
+  private step(i: number) {
+    const c = this.c;
     const fenBefore = c.fen();
     const mover: 'white' | 'black' = c.turn() === 'w' ? 'white' : 'black';
-    const m = c.move(sanMoves[i]);
+    const m = c.move(this.sanMoves[i]);
     const uci = m.from + m.to + (m.promotion ?? '');
-    const before = positions[i];
-    const after = positions[i + 1];
+    const before = this.positions[i];
+    const after = this.positions[i + 1];
     const sign = mover === 'white' ? 1 : -1;
-    const mine = (s: Score) => (sign === 1 ? winPct(s) : 100 - winPct(s));
+    const mine = (sc: Score) => (sign === 1 ? winPct(sc) : 100 - winPct(sc));
     const wb = mine(before.score);
     const wa = mine(after.score);
     const second = before.lines?.[1];
@@ -235,19 +262,19 @@ export function buildReview(startFen: string, sanMoves: string[], positions: Ana
       isBest: uci === before.bestMove,
       secondLoss,
       sacrifice: isSacrifice(fenBefore, uci),
-      book: i < bookN,
+      book: i < this.bookN,
       winBefore: wb / 100,
       winAfter: wa / 100,
-      opponentErred: prevClass === 'erro' || prevClass === 'capivarada',
-      recapture: Boolean(m.captured) && prevTo === m.to,
+      opponentErred: this.prevClass === 'erro' || this.prevClass === 'capivarada',
+      recapture: Boolean(m.captured) && this.prevTo === m.to,
     });
     const accuracy = moveAccuracy(wb, wa);
     const bestLineSan = pvSan(fenBefore, before.pv);
     const bestSan = bestLineSan[0] ?? null;
     const showBest = bestSan && bestSan !== m.san ? bestSan : null;
-    acc[mover].push(accuracy);
-    counts[mover][classification]++;
-    moves.push({
+    this.acc[mover].push(accuracy);
+    this.counts[mover][classification]++;
+    this.moves.push({
       ply: i + 1,
       san: m.san,
       uci,
@@ -263,15 +290,16 @@ export function buildReview(startFen: string, sanMoves: string[], positions: Ana
       bestLineSan,
       comment: commentFor(classification, m.san, showBest),
     });
-    prevTo = m.to;
-    prevClass = classification;
+    this.prevTo = m.to;
+    this.prevClass = classification;
   }
-  return {
-    positions,
-    moves,
-    accuracy: { white: gameAccuracy(acc.white), black: gameAccuracy(acc.black) },
-    counts,
-  };
+}
+
+export function buildReview(startFen: string, sanMoves: string[], positions: AnalysisResult[]): GameReview {
+  const b = new ReviewBuilder(startFen, sanMoves);
+  let r = b.snapshot();
+  for (const p of positions) r = b.add(p);
+  return r;
 }
 
 /** Analisa todas as posições (MultiPV 2) e monta a revisão. */
@@ -289,10 +317,11 @@ export async function reviewGame(
     c.move(m);
     fens.push(c.fen());
   }
-  const positions: AnalysisResult[] = [];
+  const builder = new ReviewBuilder(start, sanMoves);
+  let review = builder.snapshot();
   for (let i = 0; i < fens.length; i++) {
-    positions.push(await engine.analyze(fens[i], depth, 2));
-    onProgress(i + 1, fens.length, buildReview(start, sanMoves, positions));
+    review = builder.add(await engine.analyze(fens[i], depth, 2));
+    onProgress(i + 1, fens.length, review);
   }
-  return buildReview(start, sanMoves, positions);
+  return review;
 }
