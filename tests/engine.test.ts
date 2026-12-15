@@ -87,3 +87,29 @@ describe('Engine robustness', () => {
     await expect(e.analyze(FEN, 5)).rejects.toBeInstanceOf(EngineError);
   });
 });
+
+describe('Engine: pedidos cancelados', () => {
+  it('a request cancelled while queued never reaches the engine', async () => {
+    const w = new FakeWorker();
+    const e = Engine.create(() => w as unknown as Worker);
+    const first = e.analyze(FEN, 5);
+    const ctrl = new AbortController();
+    const stale = e.analyze('8/8/8/8/8/8/k7/4K2R w K - 0 1', 5, 1, ctrl.signal);
+    ctrl.abort();
+    await first;
+    await expect(stale).rejects.toMatchObject({ name: 'AbortError' });
+    expect(w.sent.some((c) => c.includes('k7/4K2R'))).toBe(false);
+  });
+
+  it('cancelling a running request stops the search', async () => {
+    const w = new FakeWorker('silent-search');
+    const e = Engine.create(() => w as unknown as Worker);
+    const ctrl = new AbortController();
+    const p = e.analyze(FEN, 30, 1, ctrl.signal);
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    ctrl.abort();
+    expect(w.sent).toContain('stop');
+    await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});

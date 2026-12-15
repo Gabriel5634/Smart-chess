@@ -244,17 +244,17 @@ function Analyzer({ source }: { source: Source }) {
   // Análise ao vivo quando a revisão ainda não chegou na posição (ou numa variante).
   useEffect(() => {
     if (mainEval) return;
-    let stale = false;
+    // Sair da posição cancela o pedido: navegar rápido não enche a fila do motor.
+    const ctrl = new AbortController();
     setLive(null);
     liveEngine.current
-      ?.analyze(fen, depth)
-      .then((r) => !stale && setLive({ fen, r }))
+      ?.analyze(fen, depth, 1, ctrl.signal)
+      .then((r) => !ctrl.signal.aborted && setLive({ fen, r }))
       .catch((err: unknown) => {
-        if (!stale) setEngineError(err instanceof Error ? err.message : 'O Stockfish falhou.');
+        if (ctrl.signal.aborted) return;
+        setEngineError(err instanceof Error ? err.message : 'O Stockfish falhou.');
       });
-    return () => {
-      stale = true;
-    };
+    return () => ctrl.abort();
   }, [fen, depth, mainEval, attempt]);
 
   const shown: Partial<AnalysisResult> = mainEval ?? (live && live.fen === fen ? live.r : {});

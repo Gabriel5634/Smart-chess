@@ -48,6 +48,10 @@ export type EngineTimeouts = {
   searchMs: number;
 };
 
+function abortError(): Error {
+  return new DOMException('Pedido cancelado.', 'AbortError');
+}
+
 const DEFAULT_TIMEOUTS: EngineTimeouts = { initMs: 30_000, searchMs: 120_000 };
 
 /**
@@ -158,11 +162,17 @@ export class Engine {
     );
   }
 
-  private run<T>(task: () => Promise<T>): Promise<T> {
+  /**
+   * Põe o pedido na fila. Com `signal`, o pedido cancelado antes de começar nem chega ao motor;
+   * cancelado durante a busca, manda `stop` e rejeita na hora com AbortError.
+   */
+  private run<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     if (this.busy) this.post('stop');
-    const next = this.queue.then(async () => {
+    const work = this.queue.then(async () => {
+      if (signal?.aborted) throw abortError();
       if (this.closed) throw new EngineError('O motor foi encerrado.');
       await this.boot();
+      if (signal?.aborted) throw abortError();
       this.busy = true;
       try {
         return await task();
@@ -170,8 +180,17 @@ export class Engine {
         this.busy = false;
       }
     });
-    this.queue = next.catch(() => undefined);
-    return next;
+    this.queue = work.catch(() => undefined);
+    if (!signal) return work;
+    return new Promise<T>((resolve, reject) => {
+      const onAbort = () => {
+        this.stop();
+        reject(abortError());
+      };
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+      work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+    });
   }
 
   private search(fen: string, go: string, timeoutMs: number): Promise<AnalysisResult> {
@@ -210,12 +229,12 @@ export class Engine {
   }
 
   /** Avalia a posição. Avaliação sempre do ponto de vista das brancas. */
-  analyze(fen: string, depth: number, multipv = 1): Promise<AnalysisResult> {
+  analyze(fen: string, depth: number, multipv = 1, signal?: AbortSignal): Promise<AnalysisResult> {
     return this.run(() => {
       this.post('setoption name Skill Level value 20');
       this.post(`setoption name MultiPV value ${multipv}`);
       return this.search(fen, `go depth ${depth}`, this.timeouts.searchMs);
-    });
+    }, signal);
   }
 
   /** Escolhe um lance (UCI) com força limitada. */
