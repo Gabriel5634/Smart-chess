@@ -1,0 +1,125 @@
+import { describe, it, expect } from 'vitest';
+import {
+  winPct, moveAccuracy, gameAccuracy, isSacrifice, bookPlies, classify, commentFor, reviewGame, CLASS_INFO,
+} from '../src/lib/review';
+import type { ClassifyInput } from '../src/lib/review';
+import type { Engine, AnalysisResult } from '../src/lib/engine';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const base: ClassifyInput = {
+  loss: 0, isBest: false, secondLoss: null, sacrifice: false, book: false,
+  winBefore: 0.5, winAfter: 0.5, opponentErred: false, recapture: false,
+};
+
+describe('win% and accuracy', () => {
+  it('winPct is 50 at equality and from White view', () => {
+    expect(winPct({ cp: 0 })).toBe(50);
+    expect(winPct({ cp: 300 })).toBeGreaterThan(75);
+    expect(winPct({ mate: -2 })).toBeLessThan(1);
+  });
+  it('moveAccuracy is ~100 with no loss and drops with loss', () => {
+    expect(moveAccuracy(60, 60)).toBe(100);
+    expect(moveAccuracy(60, 70)).toBe(100);
+    expect(moveAccuracy(60, 40)).toBeCloseTo(41, 0);
+    expect(moveAccuracy(100, 0)).toBe(0);
+  });
+  it('gameAccuracy averages with one decimal', () => {
+    expect(gameAccuracy([100, 50])).toBe(75);
+    expect(gameAccuracy([90, 81, 80])).toBe(83.7);
+    expect(gameAccuracy([])).toBeNull();
+  });
+});
+
+describe('isSacrifice', () => {
+  it('queen to a square attacked by a pawn is a sacrifice', () => {
+    expect(isSacrifice('4k3/8/3p4/8/3Q4/8/8/4K3 w - - 0 1', 'd4e5')).toBe(true);
+  });
+  it('undefended knight left hanging is a sacrifice', () => {
+    expect(isSacrifice('4k3/8/8/2r5/8/8/8/1N2K3 w - - 0 1', 'b1a3')).toBe(false);
+    expect(isSacrifice('4k3/8/8/8/8/2r5/8/1N2K3 w - - 0 1', 'b1d2')).toBe(false);
+    expect(isSacrifice('4k3/8/8/2r5/8/8/8/1N2K3 w - - 0 1', 'b1c3')).toBe(true);
+  });
+  it('equal trade is not a sacrifice', () => {
+    expect(isSacrifice('4k3/8/8/3n4/8/8/1P6/3NK3 w - - 0 1', 'd1c3')).toBe(false);
+  });
+  it('pawn moves are never sacrifices', () => {
+    expect(isSacrifice('4k3/8/8/3p4/8/8/4P3/4K3 w - - 0 1', 'e2e4')).toBe(false);
+  });
+});
+
+describe('bookPlies', () => {
+  it('counts leading moves found in the openings library', () => {
+    expect(bookPlies(START, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'h4'])).toBe(6);
+  });
+  it('custom start position has no book', () => {
+    expect(bookPlies('4k3/8/8/8/8/8/8/4K3 w - - 0 1', ['Kd2'])).toBe(0);
+  });
+});
+
+describe('classify', () => {
+  it('book first', () => expect(classify({ ...base, book: true, loss: 0.3 })).toBe('livro'));
+  it('best move', () => expect(classify({ ...base, isBest: true })).toBe('melhor'));
+  it('only good move is great', () =>
+    expect(classify({ ...base, isBest: true, secondLoss: 0.12 })).toBe('otimo'));
+  it('recapture is never great', () =>
+    expect(classify({ ...base, isBest: true, secondLoss: 0.4, recapture: true })).toBe('melhor'));
+  it('sound sacrifice is brilliant', () =>
+    expect(classify({ ...base, isBest: true, sacrifice: true, winBefore: 0.6, winAfter: 0.62 })).toBe('brilhante'));
+  it('sacrifice when already totally winning is just best', () =>
+    expect(classify({ ...base, isBest: true, sacrifice: true, winBefore: 0.98, winAfter: 0.98 })).toBe('melhor'));
+  it('thresholds', () => {
+    expect(classify({ ...base, loss: 0.004 })).toBe('melhor');
+    expect(classify({ ...base, loss: 0.015 })).toBe('excelente');
+    expect(classify({ ...base, loss: 0.04 })).toBe('bom');
+    expect(classify({ ...base, loss: 0.07 })).toBe('imprecisao');
+    expect(classify({ ...base, loss: 0.15 })).toBe('erro');
+    expect(classify({ ...base, loss: 0.25 })).toBe('capivarada');
+  });
+  it('miss after opponent error', () => {
+    expect(classify({ ...base, loss: 0.15, opponentErred: true, winAfter: 0.55 })).toBe('perdido');
+    expect(classify({ ...base, loss: 0.3, opponentErred: true, winAfter: 0.2 })).toBe('capivarada');
+  });
+});
+
+describe('commentFor', () => {
+  it('mentions the move and the best alternative', () => {
+    expect(commentFor('capivarada', 'Nf6', 'Qxf7#')).toBe('Nf6 é uma capivarada! O melhor era Qxf7#.');
+    expect(commentFor('melhor', 'e4', 'e4')).toBe('e4 é o melhor lance.');
+  });
+  it('every class has label, symbol and color', () => {
+    for (const v of Object.values(CLASS_INFO)) {
+      expect(v.label).toBeTruthy();
+      expect(v.symbol).toBeTruthy();
+      expect(v.color).toMatch(/^#/);
+    }
+  });
+});
+
+describe('reviewGame', () => {
+  it('classifies the blunder in a scholar mate and computes accuracy', async () => {
+    const sans = ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#'];
+    // Avaliações (perspectiva das brancas) de cada posição, da inicial até o mate.
+    const evals: AnalysisResult[] = [
+      { score: { cp: 30 }, pv: ['e2e4'], bestMove: 'e2e4', lines: [{ score: { cp: 30 }, pv: ['e2e4'] }, { score: { cp: 25 }, pv: ['d2d4'] }] },
+      { score: { cp: 30 }, pv: ['e7e5'], bestMove: 'e7e5', lines: [{ score: { cp: 30 }, pv: ['e7e5'] }] },
+      { score: { cp: 30 }, pv: ['g1f3'], bestMove: 'g1f3', lines: [{ score: { cp: 30 }, pv: ['g1f3'] }] },
+      { score: { cp: 0 }, pv: ['b8c6'], bestMove: 'b8c6', lines: [{ score: { cp: 0 }, pv: ['b8c6'] }] },
+      { score: { cp: 20 }, pv: ['f1c4'], bestMove: 'f1c4', lines: [{ score: { cp: 20 }, pv: ['f1c4'] }] },
+      { score: { cp: 20 }, pv: ['g7g6'], bestMove: 'g7g6', lines: [{ score: { cp: 20 }, pv: ['g7g6'] }] },
+      { score: { mate: 1 }, pv: ['h5f7'], bestMove: 'h5f7', lines: [{ score: { mate: 1 }, pv: ['h5f7'] }] },
+      { score: { cp: 100000 }, pv: [], bestMove: '', lines: [{ score: { cp: 100000 }, pv: [] }] },
+    ];
+    let i = 0;
+    const fake = { analyze: async () => evals[i++] } as unknown as Engine;
+    const r = await reviewGame(fake, sans, 10, () => {});
+    expect(r.moves).toHaveLength(7);
+    expect(r.moves[0].classification).toBe('livro');
+    expect(r.moves[5].san).toBe('Nf6');
+    expect(r.moves[5].classification).toBe('capivarada');
+    expect(r.moves[5].bestSan).toBe('g6');
+    expect(r.moves[6].classification).toBe('melhor');
+    expect(r.counts.black.capivarada).toBe(1);
+    expect(r.accuracy.white).toBeGreaterThan(r.accuracy.black!);
+    expect(Number.isNaN(r.accuracy.black)).toBe(false);
+  });
+});
