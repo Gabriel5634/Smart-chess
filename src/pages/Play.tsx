@@ -302,7 +302,7 @@ export default function Play() {
           )}
           <div className="card">
             <div className="muted">Lances</div>
-            <div style={{ fontFamily: 'monospace', lineHeight: 1.6 }}>
+            <div className="play-moves">
               {chess.current
                 .history()
                 .map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${m}` : m))

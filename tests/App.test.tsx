@@ -23,3 +23,18 @@ describe('sound toggle', () => {
     expect(screen.getByRole('button', { name: 'Ligar som' })).toBeInTheDocument();
   });
 });
+
+describe('theme toggle', () => {
+  it('switches between light and dark and remembers the choice', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    const { setTheme, getTheme } = await import('../src/lib/theme');
+    setTheme('light');
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Usar tema escuro' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(getTheme()).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Usar tema claro' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(getTheme()).toBe('light');
+  });
+});

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
 import { isSoundOn, playSound, setSoundOn } from './lib/sound';
+import { setTheme, useTheme } from './lib/theme';
 import Home from './pages/Home';
 import Puzzles from './pages/Puzzles';
 import Play from './pages/Play';
@@ -31,7 +32,56 @@ function SoundToggle() {
         if (!on) playSound('move');
       }}
     >
-      {on ? '🔊' : '🔇'}
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M4 9h4l5-4v14l-5-4H4z" />
+        {on ? <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /> : <path d="M17 9l5 6M22 9l-5 6" />}
+      </svg>
+    </button>
+  );
+}
+
+function ThemeToggle() {
+  const theme = useTheme();
+  const dark = theme === 'dark';
+  const label = dark ? 'Usar tema claro' : 'Usar tema escuro';
+  return (
+    <button
+      className="theme-toggle"
+      aria-label={label}
+      title={label}
+      aria-pressed={dark}
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {dark ? (
+          <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+          </>
+        ) : (
+          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+        )}
+      </svg>
     </button>
   );
 }
@@ -41,7 +91,8 @@ export default function App() {
     <HashRouter>
       <header className="topbar">
         <NavLink to="/" className="brand">
-          <span aria-hidden="true">♞</span> Smart Chess
+          <span className="brand-mark" aria-hidden="true">♞</span>
+          <span>Smart Chess</span>
         </NavLink>
         <nav>
           {SECTIONS.map((s) => (
@@ -50,7 +101,10 @@ export default function App() {
             </NavLink>
           ))}
         </nav>
-        <SoundToggle />
+        <div className="topbar-tools">
+          <ThemeToggle />
+          <SoundToggle />
+        </div>
       </header>
       <main>
         <Routes>
