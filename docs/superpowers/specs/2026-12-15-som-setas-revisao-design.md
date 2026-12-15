@@ -12,7 +12,9 @@ sons, navegar pelo passado com o teclado e uma revisão de partida completa.
    análise e biblioteca. Botão liga/desliga no topo, salvo no navegador.
 2. **Visão do passado** no jogo e nos problemas: ←/→ (e Home/End) navegam pelos lances já
    jogados. Fora do lance atual o tabuleiro é só leitura, aparece um aviso com botão
-   "Voltar ao lance atual" e o motor não joga. Só no lance atual dá para mexer.
+   "Voltar ao lance atual". Só no lance atual dá para mexer. Decisão (15/12/2026): se o
+   Stockfish terminar de pensar enquanto você olha o passado, o lance dele entra na partida;
+   a tela continua no lance que você está vendo.
 3. **Revisão de partida** na tela Analisar:
    - Precisão (%) por jogador: fórmula pública do Lichess por lance
      (`103.1668·e^(−0.04354·Δ) − 3.1669 + 1`, Δ = queda da chance de vitória em pontos
