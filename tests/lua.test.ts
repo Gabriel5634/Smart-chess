@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
-import { reviewHistoryGame, luaSays, HISTORIC_INFO } from '../src/lib/lua';
+import { reviewHistoryGame, luaSays, HISTORIC_INFO, bestArrow } from '../src/lib/lua';
 import { gameAccuracy } from '../src/lib/review';
 import type { HistoryGame, PositionEval } from '../src/lib/history';
 
@@ -72,7 +72,7 @@ describe('luaSays', () => {
     expect(m.text).toContain('Tal');
 
     const resign = game(['a4', 'e5', 'Nf3', 'Nc6']);
-    expect(luaSays(resign, reviewHistoryGame(resign).moves, 4).text).toMatch(/abandon/i);
+    expect(luaSays(resign, reviewHistoryGame(resign).moves, 4).text).toMatch(/fim de jogo/i);
     expect(luaSays(resign, reviewHistoryGame(resign).moves, 4).text).toContain('Rival');
 
     const draw = game(['a4', 'e5', 'Nf3', 'Nc6'], {}, { result: '1/2-1/2' });
@@ -136,5 +136,41 @@ describe('sacrifício que deixa outra peça para trás (como 18.Bd6 na Imortal)'
     const m = reviewHistoryGame(quiet).moves[4];
     expect(m.classification).toBe('erro');
     expect(m.historic).toBe(false);
+  });
+});
+
+describe('achados da revisão final: a Lua não afirma o que não sabe', () => {
+  it('fala do lance Histórico não diz que o lance é famoso', () => {
+    const g = game(SAC, sacError, { absurd: true });
+    const r = reviewHistoryGame(g).moves;
+    for (let k = 0; k < 6; k++) {
+      const t = luaSays({ ...g, id: `x${k}` }, r, 5).text;
+      expect(t).not.toMatch(/famos|lembra|para a história|entrou para a história/i);
+      expect(t).toContain('Stockfish');
+      expect(t).toContain('d4');
+    }
+  });
+
+  it('vitória sem mate não diz "abandonou"; empate não julga', () => {
+    const resign = game(['a4', 'e5', 'Nf3', 'Nc6'], {}, { result: '0-1' });
+    const t = luaSays(resign, reviewHistoryGame(resign).moves, 4).text;
+    expect(t).not.toMatch(/abandon/i);
+    expect(t).toMatch(/vitória de Rival/i);
+    const draw = game(['a4', 'e5', 'Nf3', 'Nc6'], {}, { result: '1/2-1/2' });
+    expect(luaSays(draw, reviewHistoryGame(draw).moves, 4).text).not.toMatch(/jogaram bem/i);
+  });
+
+  it('introdução automática diz "evento", não "torneio"', () => {
+    const g = game(['a4', 'e5'], {}, { event: 'World Championship 28th' });
+    const t = luaSays(g, reviewHistoryGame(g).moves, 0).text;
+    expect(t).not.toMatch(/torneio/);
+    expect(t).toContain('World Championship 28th');
+  });
+
+  it('seta do melhor lance também no lance Histórico', () => {
+    const r = reviewHistoryGame(game(SAC, sacError, { absurd: true })).moves;
+    expect(r[4].historic).toBe(true);
+    expect(bestArrow(r[4])).toEqual([['d2', 'd4']]);
+    expect(bestArrow(r[0])).toEqual([]);
   });
 });

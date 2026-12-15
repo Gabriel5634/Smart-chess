@@ -41,7 +41,7 @@ export const CURATED: Curated[] = [
   {
     collection: 'fischer', white: 'Byrne, Donald', black: 'Fischer', year: 1956, lastSan: 'Rc2#', result: '0-1',
     title: 'A Partida do Século',
-    intro: 'Bobby Fischer tinha só 13 anos quando jogou esta partida em Nova York. Ele sacrifica a dama e as peças dele caçam o rei branco pelo tabuleiro inteiro. Ela ficou conhecida como a "Partida do Século".',
+    intro: 'Bobby Fischer tinha só 13 anos quando jogou esta partida em Nova York. Ele sacrifica a dama e as peças dele caçam o rei branco. Ela ficou conhecida como a "Partida do Século".',
   },
   {
     collection: 'fischer', white: 'Byrne, Robert', black: 'Fischer', year: 1963, lastSan: 'Qd7', result: '0-1',
@@ -61,7 +61,7 @@ export const CURATED: Curated[] = [
   {
     collection: 'capablanca', white: 'Capablanca', black: 'Marshall', year: 1918, lastSan: 'Bxf7+', result: '1-0',
     title: 'Capablanca contra o Ataque Marshall',
-    intro: 'Marshall guardou um ataque surpresa (hoje chamado Ataque Marshall) para usar contra Capablanca. Capablanca defende com calma, devolve o material na hora certa e vence. Mostra como defender bem também é uma arte.',
+    intro: 'Marshall estreou contra Capablanca um ataque surpresa, que hoje se chama Ataque Marshall. Capablanca se defende com calma, aguenta a tempestade e vence. Mostra como defender bem também é uma arte.',
   },
   {
     collection: 'capablanca', white: 'Capablanca', black: 'Tartakower', year: 1924, lastSan: 'd6', result: '1-0',
@@ -115,7 +115,7 @@ export const CURATED: Curated[] = [
   },
   {
     collection: 'carlsen', white: 'Carlsen', black: 'Anand', year: 2013, lastSan: 'h4', result: '1-0',
-    title: 'Primeira vitória contra Anand',
+    title: 'A primeira vitória no match de 2013',
     intro: 'Campeonato Mundial de 2013, na Índia. Depois de vários empates, Carlsen vence num final longo e paciente, o estilo dele. Ele venceu o match e virou campeão mundial.',
   },
   {

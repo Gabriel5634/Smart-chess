@@ -48,8 +48,8 @@ export default function History() {
       <div className="lua-hello">
         <Lua mood="feliz" size={90} />
         <p className="bubble">
-          Au au! Eu sou a Lua. Escolha uma das 1000 partidas mais famosas da história e eu explico cada lance para
-          você!
+          Au au! Eu sou a Lua. Aqui estão 1000 partidas de grandes campeões, e as mais incríveis estão no topo. Escolha uma e eu explico cada
+          lance para você!
         </p>
       </div>
 

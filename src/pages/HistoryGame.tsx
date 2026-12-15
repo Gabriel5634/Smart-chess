@@ -10,12 +10,11 @@ import { browse } from '../lib/browse';
 import type { BrowseKey } from '../lib/browse';
 import { loadHistoryGame } from '../lib/history';
 import type { HistoryGame as Game } from '../lib/history';
-import { HISTORIC_INFO, luaSays, reviewHistoryGame, surname } from '../lib/lua';
+import { HISTORIC_INFO, bestArrow, luaSays, reviewHistoryGame, surname } from '../lib/lua';
 import { CLASS_INFO } from '../lib/review';
 import { playSound, soundForMove } from '../lib/sound';
 
 const KEYS: BrowseKey[] = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-const GOOD = ['melhor', 'livro', 'brilhante', 'otimo'];
 
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'missing' } | { state: 'ok'; game: Game };
 
@@ -119,10 +118,7 @@ function Viewer({ g }: { g: Game }) {
   const say = luaSays(g, review.moves, ply);
   const info = move ? (move.historic ? HISTORIC_INFO : CLASS_INFO[move.classification]) : undefined;
   const marks: MoveMark[] = [null, ...review.moves.map((m) => (m.historic ? HISTORIC_INFO : CLASS_INFO[m.classification]))];
-  const arrows: [string, string][] =
-    move && !move.historic && !GOOD.includes(move.classification) && move.bestUci && move.bestUci !== move.uci
-      ? [[move.bestUci.slice(0, 2), move.bestUci.slice(2, 4)]]
-      : [];
+  const arrows = bestArrow(move);
   const badge = move && info ? { square: move.to, symbol: info.symbol, color: info.color } : undefined;
 
   return (

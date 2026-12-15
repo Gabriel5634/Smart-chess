@@ -160,3 +160,12 @@ describe('ordem da lista', () => {
     expect(within(list).getAllByRole('link')[0]).toHaveTextContent('O mágico desafia o campeão');
   });
 });
+
+describe('texto da lista (achado da revisão final)', () => {
+  it('não diz que são as mais famosas da história', async () => {
+    stubFetch();
+    render(<MemoryRouter><History /></MemoryRouter>);
+    await screen.findByRole('list', { name: 'Partidas' });
+    expect(document.body.textContent).not.toMatch(/mais famosas/);
+  });
+});

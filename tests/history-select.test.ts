@@ -163,3 +163,12 @@ describe('CURATED', () => {
     expect(imortal).toMatchObject({ lastSan: 'Be7#', result: '1-0', year: 1851 });
   });
 });
+
+describe('fatos das introduções (achados da revisão final)', () => {
+  it('sem as afirmações duvidosas', () => {
+    const all = CURATED.map((c) => `${c.title} ${c.intro}`).join('\n');
+    expect(all).not.toContain('Primeira vitória contra Anand');
+    expect(all).not.toMatch(/guardou um ataque surpresa|devolve o material/);
+    expect(all).not.toContain('tabuleiro inteiro');
+  });
+});

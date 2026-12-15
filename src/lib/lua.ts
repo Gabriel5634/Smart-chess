@@ -140,10 +140,11 @@ const TEXTS: Record<Classification | 'historic', string[]> = {
     'Escondi o focinho debaixo da pata... {san} é uma capivarada, {who}!{best}',
     'Que susto! {who} jogou {san}, uma capivarada.{best}',
   ],
+  // Sem dizer que o lance é famoso: só a partida é famosa, não sabemos qual lance ficou na história.
   historic: [
-    '{san}! {who} fez um sacrifício corajoso que ficou para a história. O Stockfish de hoje preferia {bestSan}, mas foi esse lance que deixou a partida famosa!',
-    'Esse é o lance que todo mundo lembra: {san}! O Stockfish acha {bestSan} mais forte, mas a coragem de {who} entrou para a história.',
-    '{who} jogou {san}, um sacrifício histórico! O computador prefere {bestSan}, mas na hora, do outro lado do tabuleiro, ninguém sabia defender.',
+    '{san}! {who} entrega material e parte para o ataque. O Stockfish de hoje preferia {bestSan}, mas na hora, do outro lado do tabuleiro, defender não era nada fácil!',
+    'Que coragem! Com {san}, {who} deixa material para trás. O Stockfish acha {bestSan} mais forte, mas o ataque de {who} deu certo nesta partida.',
+    '{who} jogou {san}, um lance ousado que entrega material! O Stockfish prefere {bestSan}, mas é esse estilo que deixa partidas assim tão bonitas.',
   ],
 };
 
@@ -181,7 +182,7 @@ function special(m: LuaMove): string {
 function intro(g: HistoryGame): string {
   if (g.intro) return `Au au! Eu sou a Lua. ${g.intro}`;
   const when = g.year ? ` em ${g.year}` : '';
-  const where = g.event ? ` no torneio ${g.event}` : '';
+  const where = g.event ? ` no evento ${g.event}` : '';
   const site = g.site && g.site !== '?' && g.site !== g.event ? ` (${g.site})` : '';
   return `Au au! Eu sou a Lua. Esta partida foi jogada${where}${site}${when}: ${surname(g.white)} com as brancas e ${surname(g.black)} com as pretas. Use as setas para andar pelos lances!`;
 }
@@ -193,11 +194,19 @@ function ending(g: HistoryGame, last: LuaMove): { text: string; mate: boolean } 
   }
   if (g.result === '1/2-1/2') {
     const why = c.isStalemate() ? ' por afogamento' : '';
-    return { text: `A partida terminou em empate${why}. Os dois jogaram bem!`, mate: false };
+    return { text: `A partida terminou em empate${why}.`, mate: false };
   }
   const winner = g.result === '1-0' ? g.white : g.black;
-  const loser = g.result === '1-0' ? g.black : g.white;
-  return { text: `${surname(loser)} abandonou a partida. Vitória de ${surname(winner)}!`, mate: false };
+  // Sem mate a partida pode ter acabado por abandono, tempo ou decisão do árbitro: não dá para saber.
+  return { text: `Fim de jogo: vitória de ${surname(winner)}!`, mate: false };
+}
+
+const GOOD: Classification[] = ['melhor', 'livro', 'brilhante', 'otimo'];
+
+/** Seta do melhor lance quando o lance jogado não foi o melhor (inclusive nos lances históricos). */
+export function bestArrow(m: LuaMove | undefined): [string, string][] {
+  if (!m || GOOD.includes(m.classification) || !m.bestUci || m.bestUci === m.uci) return [];
+  return [[m.bestUci.slice(0, 2), m.bestUci.slice(2, 4)]];
 }
 
 /** ply 0 = introdução; ply n = fala do n-ésimo lance (e, no último, a fala final). */

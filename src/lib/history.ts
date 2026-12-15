@@ -50,17 +50,42 @@ function fold(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
+/** Nomes em português → como aparecem nos PGN (em inglês). Comparação já sem acento e minúscula. */
+const ALIASES: [string, string][] = [
+  ['nova york', 'new york'],
+  ['nova iorque', 'new york'],
+  ['moscou', 'moscow'],
+  ['londres', 'london'],
+  ['sao petersburgo', 'petersburg'],
+  ['leningrado', 'leningrad'],
+  ['paris', 'paris'],
+  ['berlim', 'berlin'],
+  ['viena', 'vienna'],
+  ['haia', 'hague'],
+  ['mundial', 'world ch'],
+  ['candidatos', 'candid'],
+  ['olimpiada', 'olm'],
+];
+
+function queryForms(q: string): string[] {
+  const out = [q];
+  for (const [pt, en] of ALIASES) if (q.includes(pt)) out.push(q.replace(pt, en));
+  if (q.includes('mundial')) out.push(q.replace('mundial', 'wch'));
+  return out;
+}
+
 export function filterHistory(
   list: HistoryEntry[],
   f: { collection?: Collection; absurd?: boolean; query?: string },
 ): HistoryEntry[] {
   const q = fold(f.query?.trim() ?? '');
+  const forms = queryForms(q);
   return list.filter((g) => {
     if (f.collection && g.collection !== f.collection) return false;
     if (f.absurd && !g.absurd) return false;
     if (!q) return true;
     const hay = fold([g.white, g.black, g.event, g.site, g.year ?? '', g.title ?? ''].join(' '));
-    return hay.includes(q);
+    return forms.some((f) => hay.includes(f));
   });
 }
 

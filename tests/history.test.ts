@@ -45,3 +45,27 @@ describe('history: dados', () => {
     await expect(loadHistoryGame('x')).rejects.toThrow('Partida inválida');
   });
 });
+
+describe('busca em português (achado da revisão final)', () => {
+  const list: HistoryEntry[] = [
+    { ...base, id: 'ny', site: 'New York', event: 'New York' },
+    { ...base, id: 'mo', site: 'Moscow', event: 'URS-ch' },
+    { ...base, id: 'sp', site: 'St Petersburg', event: 'St Petersburg' },
+    { ...base, id: 'wc', event: 'World Championship 28th' },
+    { ...base, id: 'ca', event: 'Candidats sf1' },
+  ];
+  it.each([
+    ['Nova York', 'ny'], ['nova iorque', 'ny'], ['Moscou', 'mo'], ['São Petersburgo', 'sp'],
+    ['mundial', 'wc'], ['candidatos', 'ca'],
+  ])('"%s" encontra %s', (q, id) => {
+    expect(filterHistory(list, { query: q }).map((g) => g.id)).toEqual([id]);
+  });
+
+  it('funciona nos dados publicados', async () => {
+    const fs = await import('node:fs');
+    const index = JSON.parse(fs.readFileSync('public/history/index.json', 'utf8')) as HistoryEntry[];
+    for (const q of ['Nova York', 'Moscou', 'Londres', 'São Petersburgo', 'mundial']) {
+      expect(filterHistory(index, { query: q }).length, q).toBeGreaterThan(0);
+    }
+  });
+});
