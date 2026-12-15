@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { PuzzleSession, pickPuzzle, bucketKey, loadBucket } from '../src/lib/puzzles';
+import { PuzzleSession, pickPuzzle, bucketKey, loadBucket, isPlayable } from '../src/lib/puzzles';
 import type { Puzzle } from '../src/lib/puzzles';
 
 // Pretas jogam Cf6?? e as brancas dão mate com Dxf7.
@@ -151,4 +151,35 @@ describe('loadBucket: falhas e validação', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ oops: 1 }) }) as Response));
     await expect(loadBucket(2400)).rejects.toThrow();
   });
+});
+
+describe('validação completa dos lances (avaliação 2)', () => {
+  it('nunca sorteia problema com lance ilegal no meio da sequência', async () => {
+    const legal = { ...scholar, id: 'legal', rating: 1650, themes: [] };
+    const bad = { ...scholar, id: 'ilegal', rating: 1650, themes: [], moves: [...scholar.moves.slice(0, -1), 'a1a8'] };
+    expect(isPlayable(legal)).toBe(true);
+    expect(isPlayable(bad)).toBe(false);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => (url.endsWith('r1600.json') ? [bad, legal, bad] : []) }) as Response));
+    for (let i = 0; i < 20; i++) expect((await pickPuzzle(1650)).id).toBe('legal');
+  });
+
+  it('todos os problemas publicados têm a sequência inteira legal', async () => {
+    const fs = await import('node:fs');
+    const { Chess } = await import('chess.js');
+    const bad: string[] = [];
+    let total = 0;
+    for (const f of fs.readdirSync('public/puzzles').filter((x: string) => x.endsWith('.json'))) {
+      for (const p of JSON.parse(fs.readFileSync(`public/puzzles/${f}`, 'utf8')) as Puzzle[]) {
+        total++;
+        try {
+          const c = new Chess(p.fen);
+          for (const u of p.moves) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+        } catch {
+          bad.push(p.id);
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(5000);
+    expect(bad).toEqual([]);
+  }, 60_000);
 });

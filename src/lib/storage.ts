@@ -1,3 +1,5 @@
+import { LEVELS } from './levels';
+
 const PREFIX = 'xadrez:v1:';
 const HISTORY_LIMIT = 2000;
 /** Máximo de partidas guardadas; as mais antigas saem primeiro. */
@@ -41,9 +43,11 @@ function isGame(g: unknown): g is SavedGame {
     typeof x.id === 'string' &&
     typeof x.date === 'string' &&
     typeof x.pgn === 'string' &&
-    typeof x.level === 'number' &&
+    Number.isInteger(x.level) &&
+    (x.level as number) >= 1 &&
+    (x.level as number) <= LEVELS.length &&
     (x.userColor === 'white' || x.userColor === 'black') &&
-    typeof x.result === 'string' &&
+    (x.result === '1-0' || x.result === '0-1' || x.result === '1/2-1/2') &&
     typeof x.reason === 'string'
   );
 }
@@ -151,10 +155,14 @@ export function importData(text: string): ImportResult {
     saveJSON('puzzleRating', Number.isFinite(d.puzzleRating) ? d.puzzleRating : 1200) &&
     saveJSON('soundOn', d.soundOn !== false);
   if (!ok) {
-    // Volta ao estado anterior para não deixar o progresso pela metade.
+    // Volta ao estado anterior: apaga o que a importação criou e devolve o que existia.
+    const old = new Map(previous);
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith(PREFIX) && !old.has(k)) localStorage.removeItem(k);
+    }
     for (const [k, v] of previous) {
       try {
-        if (v !== null) localStorage.setItem(k, v);
+        if (v !== null && localStorage.getItem(k) !== v) localStorage.setItem(k, v);
       } catch {
         /* sem espaço nem para restaurar */
       }

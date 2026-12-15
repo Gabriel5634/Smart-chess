@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js';
 import { describe, it, expect } from 'vitest';
 import {
-  winPct, moveAccuracy, gameAccuracy, isSacrifice, bookPlies, classify, commentFor, reviewGame, CLASS_INFO,
+  winPct, moveAccuracy, gameAccuracies, isSacrifice, bookPlies, classify, commentFor, reviewGame, CLASS_INFO,
 } from '../src/lib/review';
 import type { ClassifyInput } from '../src/lib/review';
 import type { Engine, AnalysisResult } from '../src/lib/engine';
@@ -23,11 +23,6 @@ describe('win% and accuracy', () => {
     expect(moveAccuracy(60, 70)).toBe(100);
     expect(moveAccuracy(60, 40)).toBeCloseTo(41, 0);
     expect(moveAccuracy(100, 0)).toBe(0);
-  });
-  it('gameAccuracy averages with one decimal', () => {
-    expect(gameAccuracy([100, 50])).toBe(75);
-    expect(gameAccuracy([90, 81, 80])).toBe(83.7);
-    expect(gameAccuracy([])).toBeNull();
   });
 });
 
@@ -192,5 +187,52 @@ describe('isSacrifice: peças cravadas', () => {
   it('a pinned attacker cannot take the piece', () => {
     // Dama branca vai para d5; o único atacante (cavalo f6) está cravado contra o rei h8.
     expect(isSacrifice('7k/8/5n2/8/8/2B5/8/3QK3 w - - 0 1', 'd1d5')).toBe(false);
+  });
+});
+
+describe('reviewGame com cancelamento (avaliação 2)', () => {
+  it('passa o sinal ao motor e para quando cancelado', async () => {
+    const ctrl = new AbortController();
+    const seen: (AbortSignal | undefined)[] = [];
+    const fake = {
+      analyze: async (_fen: string, _d: number, _n?: number, signal?: AbortSignal) => {
+        seen.push(signal);
+        if (seen.length === 2) ctrl.abort();
+        return { score: { cp: 0 }, bestMove: 'e2e4', pv: ['e2e4'], lines: [{ score: { cp: 0 }, pv: ['e2e4'] }] };
+      },
+    } as unknown as Engine;
+    const p = reviewGame(fake, ['e4', 'e5', 'Nf3'], 10, () => {}, undefined, ctrl.signal);
+    await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toBe(ctrl.signal);
+  });
+});
+
+describe('precisão da partida no método do Lichess (avaliação 2)', () => {
+  it('lance perfeito o tempo todo dá 100', () => {
+    expect(gameAccuracies([50, 50, 50, 50], true)).toEqual({ white: 100, black: 100 });
+  });
+
+  it('média ponderada pela volatilidade + média harmônica', () => {
+    // Brancas erram no 1º lance (50 → 30); depois nada muda. Janela 2: pesos 0,5 / 10 / 0,5.
+    const a = moveAccuracy(50, 30);
+    const weighted = (a * 10 + 100 * 0.5) / 10.5;
+    const harmonic = 2 / (1 / a + 1 / 100);
+    const r = gameAccuracies([50, 30, 30, 30], true);
+    expect(r.white).toBeCloseTo((weighted + harmonic) / 2, 1);
+    expect(r.black).toBe(100);
+    // Bem abaixo da média simples, que esconderia o erro.
+    expect(r.white!).toBeLessThan((a + 100) / 2 - 10);
+  });
+
+  it('pretas começando trocam quem jogou cada lance; lances pulados ficam de fora', () => {
+    const r = gameAccuracies([50, 70, 70], false);
+    expect(r.black).toBeLessThan(60);
+    expect(r.white).toBe(100);
+    expect(gameAccuracies([50, 70, 70], false, new Set([0])).black).toBeNull();
+  });
+
+  it('sem lances: null', () => {
+    expect(gameAccuracies([50], true)).toEqual({ white: null, black: null });
   });
 });

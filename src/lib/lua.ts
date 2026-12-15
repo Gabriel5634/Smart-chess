@@ -4,7 +4,7 @@
  * e nos dados da partida.
  */
 import { Chess } from 'chess.js';
-import { buildReview, gameAccuracy } from './review';
+import { buildReview, gameAccuracies, winPct } from './review';
 import type { Classification, ReviewedMove } from './review';
 import { toAnalysisResults } from './history';
 import type { HistoryGame } from './history';
@@ -59,9 +59,10 @@ export function reviewHistoryGame(g: HistoryGame): {
       (winner === null || winner === m.mover) &&
       (m.sacrifice || leavesMaterial(m.fenAfter)),
   }));
-  const acc = (side: 'white' | 'black') =>
-    gameAccuracy(moves.filter((m) => m.mover === side && !m.historic).map((m) => m.accuracy));
-  return { moves, accuracy: { white: acc('white'), black: acc('black') } };
+  // Lances históricos ficam fora da precisão.
+  const skip = new Set(moves.filter((m) => m.historic).map((m) => m.ply - 1));
+  const accuracy = gameAccuracies(g.evals.map((e) => winPct(e.s)), true, skip);
+  return { moves, accuracy };
 }
 
 /** "Tal, Mihail" → "Tal"; "Carlsen,M" → "Carlsen"; "Comp Deep Blue" → "Deep Blue". */

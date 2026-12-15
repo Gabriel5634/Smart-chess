@@ -129,6 +129,22 @@ function isValidPuzzle(p: unknown): p is Puzzle {
   }
 }
 
+/**
+ * Joga a sequência inteira: um lance ilegal no meio travaria o problema no meio da solução.
+ * Fica fora de isValidPuzzle de propósito: conferir os ~1000 problemas de um arquivo levaria
+ * quase meio segundo. Os arquivos publicados já são conferidos inteiros nos testes
+ * (tests/puzzles.test.ts); aqui só o problema sorteado.
+ */
+export function isPlayable(p: Puzzle): boolean {
+  try {
+    const c = new Chess(p.fen);
+    for (const m of p.moves) c.move(uciToMove(m));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Carrega uma faixa de rating. Uma falha não fica guardada: o próximo pedido tenta de novo. */
 export function loadBucket(rating: number): Promise<Puzzle[]> {
   const key = bucketKey(rating);
@@ -170,7 +186,12 @@ export async function pickPuzzle(rating: number, theme?: string, exclude?: Set<s
     const r = await inRange(rating, spread);
     failed ||= r.failed;
     const options = r.puzzles.filter(ok);
-    if (options.length) return options[Math.floor(Math.random() * options.length)];
+    // Sorteia até achar um problema jogável do começo ao fim.
+    while (options.length) {
+      const i = Math.floor(Math.random() * options.length);
+      if (isPlayable(options[i])) return options[i];
+      options.splice(i, 1);
+    }
   }
   throw new Error(failed ? 'Falha ao baixar os problemas. Verifique a conexão.' : 'Nenhum problema encontrado');
 }

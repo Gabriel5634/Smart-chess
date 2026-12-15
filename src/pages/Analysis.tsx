@@ -200,34 +200,28 @@ function Analyzer({ source }: { source: Source }) {
   // Revisão da partida inteira.
   useEffect(() => {
     if (source.moves.length === 0) return;
-    let cancelled = false;
+    const ctrl = new AbortController();
+    const cancelled = () => ctrl.signal.aborted;
     setReview(null);
     setProgress(0);
     setEngineError(null);
-    const wrapped = {
-      analyze: async (fen: string, d: number, n?: number) => {
-        if (cancelled) throw new Error('cancelado');
-        return batch.current!.analyze(fen, d, n);
-      },
-    } as unknown as Engine;
     reviewGame(
-      wrapped,
+      batch.current!,
       source.moves,
       depth,
       (done, _total, partial) => {
-        if (cancelled) return;
+        if (cancelled()) return;
         setProgress(done);
         setReview(partial);
       },
       source.startFen,
+      ctrl.signal,
     ).catch((err: unknown) => {
-      if (cancelled) return;
+      if (cancelled()) return;
       setEngineError(err instanceof Error ? err.message : 'O Stockfish falhou.');
     });
-    return () => {
-      cancelled = true;
-      batch.current?.stop();
-    };
+    // Cancelar para a busca atual e descarta o resto da fila.
+    return () => ctrl.abort();
   }, [source, depth, attempt]);
 
   const varFen = useMemo(() => {

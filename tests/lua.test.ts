@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { reviewHistoryGame, luaSays, HISTORIC_INFO, bestArrow } from '../src/lib/lua';
-import { gameAccuracy } from '../src/lib/review';
+import { gameAccuracies, winPct } from '../src/lib/review';
 import type { HistoryGame, PositionEval } from '../src/lib/history';
 
 /** Monta uma partida com avaliações falsas: todo lance jogado é o "melhor" com 0,00, salvo `over`. */
@@ -48,8 +48,10 @@ describe('reviewHistoryGame', () => {
   it('precisão ignora os lances históricos', () => {
     const ra = reviewHistoryGame(game(SAC, sacError, { absurd: true }));
     const rn = reviewHistoryGame(game(SAC, sacError));
-    const kept = ra.moves.filter((m) => m.mover === 'white' && !m.historic).map((m) => m.accuracy);
-    expect(ra.accuracy.white).toBe(gameAccuracy(kept));
+    const g = game(SAC, sacError, { absurd: true });
+    const skip = new Set(ra.moves.filter((m) => m.historic).map((m) => m.ply - 1));
+    expect(skip.size).toBe(1);
+    expect(ra.accuracy).toEqual(gameAccuracies(g.evals.map((e) => winPct(e.s)), true, skip));
     expect(rn.accuracy.white).not.toBe(ra.accuracy.white);
   });
 });

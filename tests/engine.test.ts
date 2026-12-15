@@ -11,17 +11,22 @@ class FakeWorker {
   sent: string[] = [];
   silent = false;
   terminated = false;
-  constructor(private mode: 'ok' | 'silent-search' | 'crash-on-go' | 'dead' = 'ok') {}
+  constructor(private mode: 'ok' | 'silent-search' | 'crash-on-go' | 'dead' | 'answer-on-stop' = 'ok') {}
   private say(line: string) {
     queueMicrotask(() => this.onmessage?.({ data: line } as MessageEvent));
   }
   postMessage(cmd: string) {
     this.sent.push(cmd);
     if (this.mode === 'dead') return;
+    // Como o Stockfish real: ao receber stop, termina a busca com o que tem.
+    if (cmd === 'stop' && this.mode === 'answer-on-stop') {
+      this.say('info depth 3 multipv 1 score cp 5 pv d2d4');
+      this.say('bestmove d2d4');
+    }
     if (cmd === 'uci') this.say('uciok');
     if (cmd === 'isready') this.say('readyok');
     if (cmd.startsWith('go')) {
-      if (this.mode === 'silent-search') return;
+      if (this.mode === 'silent-search' || this.mode === 'answer-on-stop') return;
       if (this.mode === 'crash-on-go') {
         queueMicrotask(() => this.onerror?.(new Event('error')));
         return;
@@ -111,5 +116,32 @@ describe('Engine: pedidos cancelados', () => {
     ctrl.abort();
     expect(w.sent).toContain('stop');
     await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('busca interrompida não vira resultado (avaliação 2)', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('stop() faz a busca em andamento rejeitar com AbortError, não devolver lance parcial', async () => {
+    const w = new FakeWorker('answer-on-stop');
+    const e = Engine.create(() => w as unknown as Worker);
+    const p = e.analyze(FEN, 30);
+    await tick();
+    await tick();
+    e.stop();
+    await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('pedido novo interrompe o antigo: o antigo rejeita e o novo funciona', async () => {
+    const w = new FakeWorker('answer-on-stop');
+    const e = Engine.create(() => w as unknown as Worker);
+    const old = e.play(FEN, 20, 60_000);
+    await tick();
+    await tick();
+    const next = e.analyze(FEN, 30);
+    await expect(old).rejects.toMatchObject({ name: 'AbortError' });
+    await tick();
+    e.stop();
+    await expect(next).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

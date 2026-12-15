@@ -47,3 +47,20 @@ describe('analysis', () => {
     expect(progress[progress.length - 1]).toBe(3);
   });
 });
+
+describe('analyzeGame com cancelamento (avaliação 2)', () => {
+  it('passa o sinal e para quando cancelado', async () => {
+    const ctrl = new AbortController();
+    let calls = 0;
+    const fake = {
+      analyze: async (_f: string, _d: number, _n?: number, signal?: AbortSignal) => {
+        calls++;
+        expect(signal).toBe(ctrl.signal);
+        ctrl.abort();
+        return { score: { cp: 0 }, pv: ['e2e4'], bestMove: 'e2e4' };
+      },
+    } as unknown as Engine;
+    await expect(analyzeGame(fake, ['e4', 'e5'], 10, () => {}, undefined, ctrl.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls).toBe(1);
+  });
+});

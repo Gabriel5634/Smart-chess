@@ -49,9 +49,45 @@ export function moveAccuracy(before: number, after: number): number {
   return Math.max(0, Math.min(100, raw));
 }
 
-export function gameAccuracy(list: number[]): number | null {
-  if (list.length === 0) return null;
-  return Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10;
+function stdDev(xs: number[]): number {
+  const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+  return Math.sqrt(xs.reduce((a, x) => a + (x - mean) ** 2, 0) / xs.length);
+}
+
+/**
+ * Precisão da partida para cada lado, no método do Lichess (AccuracyPercent.gameAccuracy):
+ * média das precisões ponderada pela volatilidade (desvio-padrão da % de vitória numa janela),
+ * somada à média harmônica, dividido por 2. Erros em posições tensas pesam mais e um erro grave
+ * não some na média.
+ * winPcts: % de vitória das brancas em cada posição (a primeira é a inicial).
+ * skip: índices de lance (0 = primeiro lance) que ficam de fora.
+ */
+export function gameAccuracies(
+  winPcts: number[],
+  whiteFirst: boolean,
+  skip: Set<number> = new Set(),
+): { white: number | null; black: number | null } {
+  const moves = winPcts.length - 1;
+  const size = Math.max(2, Math.min(8, Math.floor(moves / 10)));
+  const windows: number[][] = [];
+  for (let i = 0; i < size - 2; i++) windows.push(winPcts.slice(0, size));
+  for (let i = 0; i + size <= winPcts.length; i++) windows.push(winPcts.slice(i, i + size));
+  const side = { white: [] as { acc: number; w: number }[], black: [] as { acc: number; w: number }[] };
+  for (let i = 0; i < moves; i++) {
+    if (skip.has(i)) continue;
+    const white = (i % 2 === 0) === whiteFirst;
+    const before = white ? winPcts[i] : 100 - winPcts[i];
+    const after = white ? winPcts[i + 1] : 100 - winPcts[i + 1];
+    const w = Math.max(0.5, Math.min(12, stdDev(windows[i] ?? winPcts.slice(i, i + 2))));
+    side[white ? 'white' : 'black'].push({ acc: moveAccuracy(before, after), w });
+  }
+  const total = (list: { acc: number; w: number }[]) => {
+    if (list.length === 0) return null;
+    const weighted = list.reduce((a, x) => a + x.acc * x.w, 0) / list.reduce((a, x) => a + x.w, 0);
+    const harmonic = list.length / list.reduce((a, x) => a + 1 / Math.max(1, x.acc), 0);
+    return Math.round(((weighted + harmonic) / 2) * 10) / 10;
+  };
+  return { white: total(side.white), black: total(side.black) };
 }
 
 const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -221,7 +257,7 @@ export class ReviewBuilder {
   private bookN: number;
   private positions: AnalysisResult[] = [];
   private moves: ReviewedMove[] = [];
-  private acc = { white: [] as number[], black: [] as number[] };
+  private whiteFirst: boolean;
   private counts = { white: emptyCounts(), black: emptyCounts() };
   private prevTo: string | null = null;
   private prevClass: Classification | null = null;
@@ -231,6 +267,7 @@ export class ReviewBuilder {
     private sanMoves: string[],
   ) {
     this.c = new Chess(startFen);
+    this.whiteFirst = this.c.turn() === 'w';
     this.bookN = bookPlies(startFen, sanMoves);
   }
 
@@ -245,7 +282,10 @@ export class ReviewBuilder {
     return {
       positions: this.positions.slice(),
       moves: this.moves.slice(),
-      accuracy: { white: gameAccuracy(this.acc.white), black: gameAccuracy(this.acc.black) },
+      accuracy: gameAccuracies(
+        this.positions.slice(0, this.moves.length + 1).map((p) => winPct(p.score)),
+        this.whiteFirst,
+      ),
       counts: { white: { ...this.counts.white }, black: { ...this.counts.black } },
     };
   }
@@ -280,7 +320,6 @@ export class ReviewBuilder {
     const bestLineSan = pvSan(fenBefore, before.pv);
     const bestSan = bestLineSan[0] ?? null;
     const showBest = bestSan && bestSan !== m.san ? bestSan : null;
-    this.acc[mover].push(accuracy);
     this.counts[mover][classification]++;
     this.moves.push({
       ply: i + 1,
@@ -318,6 +357,7 @@ export async function reviewGame(
   depth: number,
   onProgress: (done: number, total: number, partial: GameReview) => void,
   startFen?: string,
+  signal?: AbortSignal,
 ): Promise<GameReview> {
   const start = startFen ?? new Chess().fen();
   const c = new Chess(start);
@@ -329,7 +369,9 @@ export async function reviewGame(
   const builder = new ReviewBuilder(start, sanMoves);
   let review = builder.snapshot();
   for (let i = 0; i < fens.length; i++) {
-    review = builder.add(await engine.analyze(fens[i], depth, 2));
+    if (signal?.aborted) throw new DOMException('Análise cancelada.', 'AbortError');
+    review = builder.add(await engine.analyze(fens[i], depth, 2, signal));
+    if (signal?.aborted) throw new DOMException('Análise cancelada.', 'AbortError');
     onProgress(i + 1, fens.length, review);
   }
   return review;

@@ -65,6 +65,7 @@ export async function analyzeGame(
   depth: number,
   onProgress: (i: number, total: number, partial: AnalyzedPosition[]) => void,
   startFen?: string,
+  signal?: AbortSignal,
 ): Promise<AnalyzedPosition[]> {
   const c = startFen ? new Chess(startFen) : new Chess();
   const fens = [c.fen()];
@@ -74,7 +75,9 @@ export async function analyzeGame(
   }
   const out: AnalyzedPosition[] = [];
   for (let i = 0; i < fens.length; i++) {
-    const r = await engine.analyze(fens[i], depth);
+    if (signal?.aborted) throw new DOMException('Análise cancelada.', 'AbortError');
+    const r = await engine.analyze(fens[i], depth, 1, signal);
+    if (signal?.aborted) throw new DOMException('Análise cancelada.', 'AbortError');
     const judgment =
       i === 0 ? null : classifyMove(out[i - 1].score, r.score, turnOf(fens[i - 1]));
     out.push({ fen: fens[i], score: r.score, bestMove: r.bestMove, pv: r.pv, judgment });

@@ -96,3 +96,41 @@ describe('storage: confiabilidade dos dados', () => {
     expect(getGames()).toHaveLength(1);
   });
 });
+
+describe('importação atômica e registros válidos (avaliação 2)', () => {
+  const backup = (games: unknown[]) =>
+    JSON.stringify({ app: 'smart-chess', version: 1, data: { games, puzzleRating: 1500, puzzleHistory: [{ id: 'p', solved: true, date: 'd' }], soundOn: true } });
+  const good = { id: 'a', date: '2026-01-01', pgn: '1. e4', level: 3, userColor: 'white', result: '1-0', reason: 'x' };
+
+  it('se falhar no meio, apaga as chaves que não existiam e devolve as antigas', () => {
+    localStorage.clear();
+    localStorage.setItem('xadrez:v1:games', JSON.stringify([good]));
+    const before = { ...localStorage };
+    const real = Storage.prototype.setItem;
+    let n = 0;
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (++n === 3) throw new DOMException('cheio', 'QuotaExceededError');
+      return real.call(this, k, v);
+    });
+    const r = importData(backup([{ ...good, id: 'b' }]));
+    spy.mockRestore();
+    expect(r.ok).toBe(false);
+    expect({ ...localStorage }).toEqual(before);
+    expect(localStorage.getItem('xadrez:v1:puzzleHistory')).toBeNull();
+  });
+
+  it('descarta partidas com resultado, nível ou cor inválidos', () => {
+    localStorage.clear();
+    const r = importData(
+      backup([
+        good,
+        { ...good, id: 'r', result: 'ganhei' },
+        { ...good, id: 'l0', level: 0 },
+        { ...good, id: 'l9', level: 99 },
+        { ...good, id: 'lf', level: 2.5 },
+      ]),
+    );
+    expect(r).toEqual({ ok: true, games: 1 });
+    expect(getGames().map((g) => g.id)).toEqual(['a']);
+  });
+});

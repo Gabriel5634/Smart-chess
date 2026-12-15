@@ -65,6 +65,8 @@ export class Engine {
   private queue: Promise<unknown> = Promise.resolve();
   private job: Job | null = null;
   private busy = false;
+  /** A busca atual recebeu stop: o bestmove que vier é parcial e não vale como resultado. */
+  private interrupted = false;
   private closed = false;
 
   private constructor(
@@ -129,7 +131,7 @@ export class Engine {
   private expect<T>(
     timeoutMs: number,
     send: () => void,
-    handle: (line: string, resolve: (v: T) => void) => void,
+    handle: (line: string, resolve: (v: T) => void, reject: (err: Error) => void) => void,
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(
@@ -138,11 +140,19 @@ export class Engine {
       );
       this.job = {
         onLine: (line) =>
-          handle(line, (v) => {
-            clearTimeout(timer);
-            this.job = null;
-            resolve(v);
-          }),
+          handle(
+            line,
+            (v) => {
+              clearTimeout(timer);
+              this.job = null;
+              resolve(v);
+            },
+            (err) => {
+              clearTimeout(timer);
+              this.job = null;
+              reject(err);
+            },
+          ),
         fail: (err) => {
           clearTimeout(timer);
           reject(err);
@@ -167,7 +177,7 @@ export class Engine {
    * cancelado durante a busca, manda `stop` e rejeita na hora com AbortError.
    */
   private run<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    if (this.busy) this.post('stop');
+    this.stop();
     const work = this.queue.then(async () => {
       if (signal?.aborted) throw abortError();
       if (this.closed) throw new EngineError('O motor foi encerrado.');
@@ -198,16 +208,22 @@ export class Engine {
     return this.expect<AnalysisResult>(
       timeoutMs,
       () => {
+        this.interrupted = false;
         this.post(`position fen ${fen}`);
         this.post(go);
       },
-      (line, resolve) => {
+      (line, resolve, reject) => {
         const info = parseInfo(line);
         if (info) {
           lines.set(info.multipv, { score: info.score, pv: info.pv });
           return;
         }
         if (!line.startsWith('bestmove')) return;
+        // Busca cortada por stop: o lance é de uma busca incompleta.
+        if (this.interrupted) {
+          reject(abortError());
+          return;
+        }
         const best = parseBestMove(line);
         if (!best) {
           const score = terminalScore(fen);
@@ -247,8 +263,11 @@ export class Engine {
     });
   }
 
+  /** Interrompe a busca em andamento; ela rejeita com AbortError em vez de devolver um lance parcial. */
   stop(): void {
-    if (this.busy) this.post('stop');
+    if (!this.busy) return;
+    this.interrupted = true;
+    this.post('stop');
   }
 
   terminate(): void {
