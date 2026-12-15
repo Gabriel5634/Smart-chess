@@ -64,10 +64,11 @@ export function filterHistory(
   });
 }
 
-const BASE = `${import.meta.env.BASE_URL}history/`;
+/** Calculado na hora: este módulo também roda nos scripts de build (Node), sem import.meta.env. */
+const base = () => `${import.meta.env.BASE_URL}history/`;
 
 export async function loadHistoryIndex(): Promise<HistoryEntry[]> {
-  const r = await fetch(`${BASE}index.json`);
+  const r = await fetch(`${base()}index.json`);
   if (!r.ok) throw new Error(`Não foi possível carregar a lista (HTTP ${r.status}).`);
   const data = (await r.json()) as unknown;
   if (!Array.isArray(data)) throw new Error('Lista de partidas inválida.');
@@ -77,7 +78,7 @@ export async function loadHistoryIndex(): Promise<HistoryEntry[]> {
 /** null quando a partida não existe (404). Rejeita em falha de rede ou dados quebrados. */
 export async function loadHistoryGame(id: string): Promise<HistoryGame | null> {
   if (!/^[a-z0-9-]+$/.test(id)) return null;
-  const r = await fetch(`${BASE}games/${id}.json`);
+  const r = await fetch(`${base()}games/${id}.json`);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`Não foi possível carregar a partida (HTTP ${r.status}).`);
   const g = (await r.json()) as Partial<HistoryGame>;
