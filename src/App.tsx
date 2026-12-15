@@ -7,12 +7,15 @@ import Play from './pages/Play';
 import Analysis from './pages/Analysis';
 import Openings from './pages/Openings';
 import OpeningDetail from './pages/OpeningDetail';
+import History from './pages/History';
+import HistoryGame from './pages/HistoryGame';
 
 const SECTIONS = [
   { to: '/problemas', label: 'Problemas' },
   { to: '/jogar', label: 'Jogar' },
   { to: '/analisar', label: 'Analisar' },
   { to: '/aberturas', label: 'Aberturas' },
+  { to: '/historia', label: 'História' },
 ];
 
 function SoundToggle() {
@@ -58,6 +61,8 @@ export default function App() {
           <Route path="/analisar/:gameId" element={<Analysis />} />
           <Route path="/aberturas" element={<Openings />} />
           <Route path="/aberturas/:id" element={<OpeningDetail />} />
+          <Route path="/historia" element={<History />} />
+          <Route path="/historia/:id" element={<HistoryGame />} />
         </Routes>
       </main>
     </HashRouter>
