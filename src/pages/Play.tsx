@@ -91,9 +91,16 @@ export default function Play() {
     finish(user);
   }
 
+  /** Invalida qualquer lance do motor em andamento. */
+  function cancelEngine() {
+    token.current++;
+    engine.current?.stop();
+    setThinking(false);
+  }
+
   function start() {
     const user: Color = colorChoice === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : colorChoice;
-    token.current++;
+    cancelEngine();
     chess.current = new Chess();
     setUserColor(user);
     setOrientation(user);
@@ -119,17 +126,13 @@ export default function Play() {
 
   function undo() {
     const c = chess.current;
-    token.current++;
-    engine.current?.stop();
-    setThinking(false);
+    cancelEngine();
     if (c.turn() !== userColor[0]) c.undo();
     else {
       c.undo();
       c.undo();
     }
-    // Se o usuário é das pretas e voltou ao início, o motor joga de novo.
     sync();
-    if (c.turn() !== userColor[0]) void engineMove(userColor);
   }
 
   const userMoves = chess.current.history().length;
@@ -209,7 +212,14 @@ export default function Play() {
             <button onClick={() => finish(userColor, userColor)} disabled={Boolean(over)}>
               Desistir
             </button>
-            <button onClick={() => setPhase('setup')}>Nova partida</button>
+            <button
+              onClick={() => {
+                cancelEngine();
+                setPhase('setup');
+              }}
+            >
+              Nova partida
+            </button>
           </div>
           {over && (
             <div className="card" role="dialog" aria-label="Fim de partida">

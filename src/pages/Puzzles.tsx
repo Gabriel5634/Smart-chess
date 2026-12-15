@@ -26,6 +26,7 @@ export default function Puzzles() {
   const session = useRef<PuzzleSession | null>(null);
   const rated = useRef(false);
   const timers = useRef<number[]>([]);
+  const request = useRef(0);
 
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -48,6 +49,7 @@ export default function Puzzles() {
   );
 
   const next = useCallback(async () => {
+    const my = ++request.current;
     timers.current.forEach(clearTimeout);
     timers.current = [];
     setStatus('loading');
@@ -56,6 +58,10 @@ export default function Puzzles() {
     try {
       const seen = new Set(getPuzzleHistory().map((h) => h.id));
       const p = await pickPuzzle(free ? freeRating : getPuzzleRating(), theme || undefined, seen);
+      // Um pedido mais novo já começou: descarta este resultado.
+      if (my !== request.current) return;
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
       const s = new PuzzleSession(p);
       session.current = s;
       rated.current = false;
@@ -67,7 +73,7 @@ export default function Puzzles() {
         setStatus('playing');
       }, 600);
     } catch {
-      setStatus('error');
+      if (my === request.current) setStatus('error');
     }
   }, [free, freeRating, theme]);
 
