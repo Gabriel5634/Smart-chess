@@ -90,3 +90,5 @@ textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace;
 .mono { font-family: ui-monospace, monospace; font-size: 0.9rem; }
 
 .sound-toggle { margin-left: auto; background: transparent; border: none; font-size: 1.2rem; }
+
+.past-banner { border: 1px solid var(--accent); display: flex; flex-direction: column; gap: 0.5rem; }

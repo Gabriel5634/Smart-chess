@@ -8,7 +8,8 @@ import { LEVELS, pickRandomMove } from '../lib/levels';
 import { gameOverReason, resultFor } from '../lib/game';
 import type { GameResult } from '../lib/game';
 import { addGame } from '../lib/storage';
-import { playMoveSound } from '../lib/sound';
+import { playSound, soundForMove } from '../lib/sound';
+import { useBrowse } from '../lib/browse';
 
 type Color = 'white' | 'black';
 type Over = { result: GameResult; reason: string; gameId: string };
@@ -38,9 +39,19 @@ export default function Play() {
   const [lastMove, setLastMove] = useState<[string, string] | undefined>();
   const [thinking, setThinking] = useState(false);
   const [over, setOver] = useState<Over | null>(null);
+  const [history, setHistory] = useState<Move[]>([]);
+  const [view, setView] = useBrowse(history.length);
+  const prevView = useRef<number | null>(null);
   const chess = useRef(new Chess());
   const engine = useRef<Engine | null>(null);
   const token = useRef(0);
+
+  useEffect(() => {
+    if (view !== prevView.current && view !== null && view > 0) {
+      playSound(history[view - 1].captured ? 'capture' : 'move');
+    }
+    prevView.current = view;
+  }, [view, history]);
 
   useEffect(() => {
     engine.current = Engine.create();
@@ -52,7 +63,8 @@ export default function Play() {
     const h = chess.current.history({ verbose: true });
     const last = h[h.length - 1];
     setLastMove(last ? [last.from, last.to] : undefined);
-    if (move) playMoveSound(Boolean(move.captured));
+    setHistory(h);
+    if (move) playSound(soundForMove(move, chess.current));
   }
 
   function finish(user: Color, resigned?: Color) {
@@ -67,6 +79,7 @@ export default function Play() {
     c.setHeader('Black', user === 'black' ? 'Você' : `Stockfish nível ${lvl.level}`);
     c.setHeader('Result', result);
     const g = addGame({ pgn: c.pgn(), level, userColor: user, result, reason });
+    if (resigned) playSound('end');
     token.current++;
     engine.current?.stop();
     setThinking(false);
@@ -105,8 +118,10 @@ export default function Play() {
     setUserColor(user);
     setOrientation(user);
     setOver(null);
+    setView(null);
     sync();
     setPhase('playing');
+    playSound('start');
     if (user === 'black') void engineMove(user);
   }
 
@@ -117,6 +132,7 @@ export default function Play() {
     try {
       move = c.move({ from, to, promotion });
     } catch {
+      playSound('illegal');
       return false;
     }
     sync(move);
@@ -127,6 +143,7 @@ export default function Play() {
   function undo() {
     const c = chess.current;
     cancelEngine();
+    setView(null);
     if (c.turn() !== userColor[0]) c.undo();
     else {
       c.undo();
@@ -177,19 +194,36 @@ export default function Play() {
     );
   }
 
-  const check = kingSquare(chess.current);
+  const viewing = view !== null;
+  const shownFen = viewing ? history[view].before : fen;
+  const shownLast: [string, string] | undefined = viewing
+    ? view > 0
+      ? [history[view - 1].from, history[view - 1].to]
+      : undefined
+    : lastMove;
+  const check = viewing ? null : kingSquare(chess.current);
   return (
     <section className="page">
       <h1>Jogar contra o Stockfish · nível {level}</h1>
       <div className="layout">
         <Board
-          fen={fen}
+          fen={shownFen}
           orientation={orientation}
-          onMove={onMove}
-          lastMove={lastMove}
+          onMove={viewing ? undefined : onMove}
+          lastMove={shownLast}
           highlights={check ? [check] : []}
         />
         <div className="side">
+          {viewing && (
+            <div className="card past-banner" role="status">
+              <div>
+                Vendo o passado: lance {view} de {history.length}. Use ← → para navegar.
+              </div>
+              <button className="primary" onClick={() => setView(null)}>
+                Voltar ao lance atual
+              </button>
+            </div>
+          )}
           <div className="card">
             <div className="feedback">
               {over

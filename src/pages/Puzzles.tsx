@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
 import { useNavigate } from 'react-router-dom';
 import Board from '../components/Board';
 import { PUZZLE_THEMES, PuzzleSession, pickPuzzle } from '../lib/puzzles';
 import { getPuzzleHistory, getPuzzleRating, recordPuzzle, setPuzzleRating } from '../lib/storage';
 import { updateRating } from '../lib/elo';
+import { playSound, soundForMove } from '../lib/sound';
+import { useBrowse } from '../lib/browse';
+
+type Frame = { fen: string; last?: [string, string] };
+
+function moveSound(s: PuzzleSession) {
+  const m = s.lastMoveFull;
+  if (m) playSound(soundForMove(m, new Chess(s.fen)));
+}
 
 type Status = 'loading' | 'opponent' | 'playing' | 'wrong' | 'solved' | 'shown' | 'error';
 
@@ -27,6 +37,14 @@ export default function Puzzles() {
   const rated = useRef(false);
   const timers = useRef<number[]>([]);
   const request = useRef(0);
+  const [trail, setTrail] = useState<Frame[]>([]);
+  const [view, setView] = useBrowse(Math.max(0, trail.length - 1));
+
+  /** Mostra a posição atual da sessão e guarda no histórico navegável. */
+  const show = (s: PuzzleSession) => {
+    setFen(s.fen);
+    setTrail((t) => [...t, { fen: s.fen, last: s.lastMove }]);
+  };
 
   const later = (fn: () => void, ms: number) => {
     timers.current.push(window.setTimeout(fn, ms));
@@ -66,10 +84,13 @@ export default function Puzzles() {
       session.current = s;
       rated.current = false;
       setFen(s.fen);
+      setTrail([{ fen: s.fen }]);
+      setView(null);
       setStatus('opponent');
       later(() => {
         s.playOpponentMove();
-        setFen(s.fen);
+        show(s);
+        moveSound(s);
         setStatus('playing');
       }, 600);
     } catch {
@@ -88,24 +109,29 @@ export default function Puzzles() {
     try {
       result = s.tryMove(from + to + (promotion ?? ''));
     } catch {
+      playSound('illegal');
       return false;
     }
     setHint(null);
     if (result === 'wrong') {
+      playSound('wrong');
       setStatus('wrong');
       settle(false);
       return false;
     }
-    setFen(s.fen);
+    show(s);
     if (result === 'solved') {
+      playSound('correct');
       setStatus('solved');
       settle(true);
       return true;
     }
+    moveSound(s);
     setStatus('opponent');
     later(() => {
       s.playOpponentMove();
-      setFen(s.fen);
+      show(s);
+      moveSound(s);
       setStatus('playing');
     }, 450);
     return true;
@@ -121,7 +147,8 @@ export default function Puzzles() {
       later(() => {
         if (i % 2 === 0) s.tryMove(uci);
         else s.playOpponentMove();
-        setFen(s.fen);
+        show(s);
+        moveSound(s);
       }, 600 * (i + 1));
     });
   }
@@ -129,19 +156,29 @@ export default function Puzzles() {
   const s = session.current;
   const playing = status === 'playing' || status === 'wrong';
   const sideText = s?.orientation === 'black' ? 'Pretas jogam' : 'Brancas jogam';
+  const viewing = view !== null && trail[view] !== undefined;
+  const frame = viewing ? trail[view] : undefined;
 
   return (
     <section className="page">
       <h1>Problemas</h1>
       <div className="layout">
         <Board
-          fen={fen}
+          fen={frame ? frame.fen : fen}
           orientation={s?.orientation ?? 'white'}
-          onMove={onMove}
-          lastMove={s?.lastMove}
-          highlights={hint ? [hint] : []}
+          onMove={viewing ? undefined : onMove}
+          lastMove={frame ? frame.last : s?.lastMove}
+          highlights={hint && !viewing ? [hint] : []}
         />
         <div className="side">
+          {viewing && (
+            <div className="card past-banner" role="status">
+              <div>Vendo o passado: lance {view} de {trail.length - 1}. Use ← → para navegar.</div>
+              <button className="primary" onClick={() => setView(null)}>
+                Voltar ao lance atual
+              </button>
+            </div>
+          )}
           <div className="card">
             <div className="muted">Seu rating de problemas</div>
             <div style={{ fontSize: '2rem', fontWeight: 700 }}>

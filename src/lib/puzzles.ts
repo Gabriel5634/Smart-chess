@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import type { Move } from 'chess.js';
 
 export type Puzzle = { id: string; fen: string; moves: string[]; rating: number; themes: string[] };
 export type TryResult = 'correct' | 'wrong' | 'solved';
@@ -52,6 +53,12 @@ export class PuzzleSession {
     const h = this.chess.history({ verbose: true });
     const m = h[h.length - 1];
     return m ? [m.from, m.to] : undefined;
+  }
+
+  /** Último lance completo (para escolher o som). */
+  get lastMoveFull(): Move | undefined {
+    const h = this.chess.history({ verbose: true });
+    return h[h.length - 1];
   }
 
   playOpponentMove(): string {
