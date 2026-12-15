@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
+import { isSoundOn, playSound, setSoundOn } from './lib/sound';
 import Home from './pages/Home';
 import Puzzles from './pages/Puzzles';
 import Play from './pages/Play';
@@ -12,6 +14,24 @@ const SECTIONS = [
   { to: '/analisar', label: 'Analisar' },
   { to: '/aberturas', label: 'Aberturas' },
 ];
+
+function SoundToggle() {
+  const [on, setOn] = useState(isSoundOn);
+  return (
+    <button
+      className="sound-toggle"
+      aria-label={on ? 'Desligar som' : 'Ligar som'}
+      title={on ? 'Desligar som' : 'Ligar som'}
+      onClick={() => {
+        setSoundOn(!on);
+        setOn(!on);
+        if (!on) playSound('move');
+      }}
+    >
+      {on ? '🔊' : '🔇'}
+    </button>
+  );
+}
 
 export default function App() {
   return (
@@ -27,6 +47,7 @@ export default function App() {
             </NavLink>
           ))}
         </nav>
+        <SoundToggle />
       </header>
       <main>
         <Routes>

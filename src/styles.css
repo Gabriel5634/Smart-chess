@@ -88,3 +88,5 @@ textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace;
 .opening-card:hover { outline: 1px solid var(--accent); }
 .eco { font-size: 0.8rem; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 0.3rem; }
 .mono { font-family: ui-monospace, monospace; font-size: 0.9rem; }
+
+.sound-toggle { margin-left: auto; background: transparent; border: none; font-size: 1.2rem; }

@@ -12,3 +12,14 @@ describe('App', () => {
     }
   });
 });
+
+describe('sound toggle', () => {
+  it('toggles and persists sound setting', async () => {
+    const { fireEvent } = await import('@testing-library/react');
+    const { isSoundOn } = await import('../src/lib/sound');
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Desligar som' }));
+    expect(isSoundOn()).toBe(false);
+    expect(screen.getByRole('button', { name: 'Ligar som' })).toBeInTheDocument();
+  });
+});
