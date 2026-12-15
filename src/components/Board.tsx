@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { CSSProperties } from 'react';
 import { Chessboard } from 'react-chessboard';
 import type { Arrow } from 'react-chessboard';
@@ -72,20 +73,43 @@ export default function Board({ fen, orientation, onMove, arrows, highlights, la
     return onMove(from, to);
   }
 
-  const squareStyles: Record<string, CSSProperties> = {};
-  if (lastMove) {
-    for (const sq of lastMove) squareStyles[sq] = { background: 'rgba(240, 200, 60, 0.45)' };
-  }
-  for (const sq of highlights ?? []) {
-    squareStyles[sq] = { ...squareStyles[sq], boxShadow: 'inset 0 0 0 4px rgba(220, 60, 60, 0.85)' };
-  }
-  if (selected) squareStyles[selected] = { background: 'rgba(90, 200, 120, 0.55)' };
-  for (const sq of targets) {
-    squareStyles[sq] = {
-      ...squareStyles[sq],
-      backgroundImage: 'radial-gradient(circle, rgba(20,20,20,0.35) 22%, transparent 24%)',
-    };
-  }
+  // Chaves de texto: arrays novos com o mesmo conteúdo não recriam estilos nem o renderizador,
+  // assim o tabuleiro não redesenha as 64 casas à toa (ex.: a cada passo da revisão).
+  const lastKey = lastMove?.join(',') ?? '';
+  const highKey = (highlights ?? []).join(',');
+  const targetKey = targets.join(',');
+  const squareStyles = useMemo(() => {
+    const st: Record<string, CSSProperties> = {};
+    for (const sq of lastKey ? lastKey.split(',') : []) st[sq] = { background: 'rgba(240, 200, 60, 0.45)' };
+    for (const sq of highKey ? highKey.split(',') : []) {
+      st[sq] = { ...st[sq], boxShadow: 'inset 0 0 0 4px rgba(220, 60, 60, 0.85)' };
+    }
+    if (selected) st[selected] = { background: 'rgba(90, 200, 120, 0.55)' };
+    for (const sq of targetKey ? targetKey.split(',') : []) {
+      st[sq] = {
+        ...st[sq],
+        backgroundImage: 'radial-gradient(circle, rgba(20,20,20,0.35) 22%, transparent 24%)',
+      };
+    }
+    return st;
+  }, [lastKey, highKey, selected, targetKey]);
+
+  const badgeSquare = badge?.square;
+  const badgeSymbol = badge?.symbol;
+  const badgeColor = badge?.color;
+  const squareRenderer = useMemo(() => {
+    if (!badgeSquare) return undefined;
+    return ({ square, children }: { square: string; children?: ReactNode }) => (
+      <div style={{ width: '100%', height: '100%', position: 'relative', ...squareStyles[square] }}>
+        {children}
+        {square === badgeSquare && (
+          <span className="sq-badge" style={{ background: badgeColor }} aria-label={`Classificação ${badgeSymbol}`}>
+            {badgeSymbol}
+          </span>
+        )}
+      </div>
+    );
+  }, [badgeSquare, badgeSymbol, badgeColor, squareStyles]);
 
   const boardArrows: Arrow[] = (arrows ?? []).map(([a, b]) => ({
     startSquare: a,
@@ -102,18 +126,7 @@ export default function Board({ fen, orientation, onMove, arrows, highlights, la
           allowDragging: Boolean(onMove),
           arrows: boardArrows,
           squareStyles,
-          squareRenderer: badge
-            ? ({ square, children }) => (
-                <div style={{ width: '100%', height: '100%', position: 'relative', ...squareStyles[square] }}>
-                  {children}
-                  {square === badge.square && (
-                    <span className="sq-badge" style={{ background: badge.color }} aria-label={`Classificação ${badge.symbol}`}>
-                      {badge.symbol}
-                    </span>
-                  )}
-                </div>
-              )
-            : undefined,
+          squareRenderer,
           lightSquareStyle: { backgroundColor: LIGHT },
           darkSquareStyle: { backgroundColor: DARK },
           animationDurationInMs: 200,
