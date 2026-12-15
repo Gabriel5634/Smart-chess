@@ -1,4 +1,4 @@
-# Casa do Cavalo — plataforma de xadrez
+# Smart Chess — plataforma de xadrez
 
 Site de xadrez para treinar sozinho, em português, que roda inteiro no navegador
 (sem servidor e sem contas):
