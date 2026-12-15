@@ -114,3 +114,27 @@ describe('luaSays', () => {
     expect(all[2]).toMatch(/captur|come|pega/i);
   });
 });
+
+describe('sacrifício que deixa outra peça para trás (como 18.Bd6 na Imortal)', () => {
+  // 2...d5 ataca a dama em g4; 3.a3 ignora a ameaça e deixa a dama ser capturada.
+  const LEAVE = ['e3', 'e5', 'Qg4', 'd5', 'a3', 'Bxg4'];
+  const over = { 4: { b: 'g4g3', pv: ['g4g3'] }, 5: { s: { cp: -150 } }, 6: { s: { cp: -150 } } };
+
+  it('de quem venceu a partida absurda vira Histórico', () => {
+    const r = reviewHistoryGame(game(LEAVE, over, { absurd: true, result: '1-0' })).moves[4];
+    expect(r.classification).toBe('erro');
+    expect(r.historic).toBe(true);
+  });
+
+  it('de quem perdeu, ou fora das absurdas, continua erro', () => {
+    expect(reviewHistoryGame(game(LEAVE, over, { absurd: true, result: '0-1' })).moves[4].historic).toBe(false);
+    expect(reviewHistoryGame(game(LEAVE, over, { result: '1-0' })).moves[4].historic).toBe(false);
+  });
+
+  it('lance ruim sem entregar material não vira Histórico', () => {
+    const quiet = game(['a4', 'e5', 'Nf3', 'Nc6', 'h3', 'd6'], { 4: { b: 'd2d4', pv: ['d2d4'] }, 5: { s: { cp: -150 } }, 6: { s: { cp: -150 } } }, { absurd: true });
+    const m = reviewHistoryGame(quiet).moves[4];
+    expect(m.classification).toBe('erro');
+    expect(m.historic).toBe(false);
+  });
+});

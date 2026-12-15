@@ -11,21 +11,53 @@ import type { HistoryGame } from './history';
 
 export type LuaMood = 'feliz' | 'empolgada' | 'pensativa' | 'preocupada' | 'assustada' | 'comemorando';
 
-/** historic: sacrifício famoso de partida absurda que o Stockfish de hoje não aprova. */
+/**
+ * historic: em partida absurda, lance de quem venceu que entrega material e que o Stockfish
+ * de hoje não aprova (decisão do dono: contar os dois lados).
+ */
 export type LuaMove = ReviewedMove & { historic: boolean };
 
 export const HISTORIC_INFO = { label: 'Histórico', symbol: '♛', color: '#b07cd8' };
 
 const DOUBTED: Classification[] = ['imprecisao', 'erro', 'perdido', 'capivarada'];
 
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/**
+ * Depois do lance, o adversário pode ganhar material (2 pontos ou mais)?
+ * Pega também o caso de 18.Bd6 na Imortal: a peça que fica para trás não é a que se moveu.
+ */
+export function leavesMaterial(fenAfter: string): boolean {
+  const c = new Chess(fenAfter);
+  for (const x of c.moves({ verbose: true })) {
+    if (!x.captured) continue;
+    c.move(x);
+    const recapture = c.moves({ verbose: true }).some((y) => y.to === x.to);
+    c.undo();
+    const net = recapture ? VALUE[x.captured] - VALUE[x.piece] : VALUE[x.captured];
+    if (net >= 2) return true;
+  }
+  return false;
+}
+
+/** Lado que venceu a partida (null no empate). */
+function winnerSide(g: HistoryGame): 'white' | 'black' | null {
+  return g.result === '1-0' ? 'white' : g.result === '0-1' ? 'black' : null;
+}
+
 export function reviewHistoryGame(g: HistoryGame): {
   moves: LuaMove[];
   accuracy: { white: number | null; black: number | null };
 } {
   const r = buildReview(new Chess().fen(), g.moves, toAnalysisResults(g.evals));
+  const winner = winnerSide(g);
   const moves = r.moves.map((m) => ({
     ...m,
-    historic: g.absurd && m.sacrifice && DOUBTED.includes(m.classification),
+    historic:
+      g.absurd &&
+      DOUBTED.includes(m.classification) &&
+      (winner === null || winner === m.mover) &&
+      (m.sacrifice || leavesMaterial(m.fenAfter)),
   }));
   const acc = (side: 'white' | 'black') =>
     gameAccuracy(moves.filter((m) => m.mover === side && !m.historic).map((m) => m.accuracy));
