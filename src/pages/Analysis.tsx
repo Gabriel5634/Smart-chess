@@ -481,7 +481,13 @@ function Analyzer({ source }: { source: Source }) {
                   <button onClick={() => go(total - 1)} aria-label="Fim">⏭</button>
                   <button onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}>Virar</button>
                 </div>
-                <MoveList moves={source.moves} marks={marks} current={variation ? -1 : ply} onSelect={go} />
+                <MoveList
+                  moves={source.moves}
+                  marks={marks}
+                  current={variation ? -1 : ply}
+                  onSelect={go}
+                  startFen={source.startFen}
+                />
               </div>
             </>
           )}
