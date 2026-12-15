@@ -89,3 +89,23 @@ describe('Play: visão do passado', () => {
     expect(board.props!.onMove).toBeDefined();
   });
 });
+
+describe('Play: tabuleiro travado fora da sua vez', () => {
+  it('board is read-only while the engine thinks', async () => {
+    const { default: Play } = await import('../src/pages/Play');
+    render(
+      <MemoryRouter>
+        <Play />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Nível 8' }));
+    fireEvent.click(screen.getByText('Começar partida'));
+    expect(board.props!.onMove).toBeDefined();
+    act(() => {
+      board.props!.onMove!('e2', 'e4');
+    });
+    expect(board.props!.onMove).toBeUndefined();
+    await act(async () => plays[0].resolve('e7e5'));
+    expect(board.props!.onMove).toBeDefined();
+  });
+});

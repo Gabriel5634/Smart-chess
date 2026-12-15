@@ -206,6 +206,8 @@ export default function Play() {
   }
 
   const viewing = view !== null;
+  // Só dá para mexer no lance atual, na sua vez, com a partida em andamento.
+  const yourTurn = !viewing && !over && !thinking && chess.current.turn() === userColor[0];
   const shownFen = viewing ? history[view].before : fen;
   const shownLast: [string, string] | undefined = viewing
     ? view > 0
@@ -220,7 +222,7 @@ export default function Play() {
         <Board
           fen={shownFen}
           orientation={orientation}
-          onMove={viewing ? undefined : onMove}
+          onMove={yourTurn ? onMove : undefined}
           lastMove={shownLast}
           highlights={check ? [check] : []}
         />

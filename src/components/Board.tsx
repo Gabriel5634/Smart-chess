@@ -50,6 +50,14 @@ function isPromotion(fen: string, from: string, to: string): boolean {
 export default function Board({ fen, orientation, onMove, arrows, highlights, lastMove, badge }: BoardProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<{ from: string; to: string } | null>(null);
+  // Posição nova (ou tabuleiro travado): descarta seleção e promoção pendentes.
+  const interactive = Boolean(onMove);
+  const [seen, setSeen] = useState({ fen, interactive });
+  if (seen.fen !== fen || seen.interactive !== interactive) {
+    setSeen({ fen, interactive });
+    setSelected(null);
+    setPending(null);
+  }
   const turn = fen.split(' ')[1] === 'b' ? 'b' : 'w';
 
   const targets = useMemo(() => (selected ? legalTargets(fen, selected) : []), [fen, selected]);

@@ -166,7 +166,7 @@ export default function Puzzles() {
         <Board
           fen={frame ? frame.fen : fen}
           orientation={s?.orientation ?? 'white'}
-          onMove={viewing ? undefined : onMove}
+          onMove={viewing || !playing ? undefined : onMove}
           lastMove={frame ? frame.last : s?.lastMove}
           highlights={hint && !viewing ? [hint] : []}
         />
