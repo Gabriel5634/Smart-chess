@@ -151,3 +151,12 @@ describe('aba História', () => {
     await waitFor(() => expect(screen.getByText('Lista')).toBeInTheDocument());
   });
 });
+
+describe('ordem da lista', () => {
+  it('partidas absurdas aparecem primeiro', async () => {
+    stubFetch([INDEX[1], INDEX[2], INDEX[0]]);
+    render(<MemoryRouter><History /></MemoryRouter>);
+    const list = await screen.findByRole('list', { name: 'Partidas' });
+    expect(within(list).getAllByRole('link')[0]).toHaveTextContent('O mágico desafia o campeão');
+  });
+});

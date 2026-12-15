@@ -28,7 +28,11 @@ export default function History() {
   }, [attempt]);
 
   const shown = useMemo(
-    () => (list ? filterHistory(list, { collection, absurd, query }) : []),
+    // As absurdas vêm primeiro; o resto segue a ordem do arquivo (por ano).
+    () =>
+      list
+        ? filterHistory(list, { collection, absurd, query }).sort((a, b) => Number(b.absurd) - Number(a.absurd))
+        : [],
     [list, collection, absurd, query],
   );
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
