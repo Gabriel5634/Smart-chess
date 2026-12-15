@@ -1,0 +1,122 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { PuzzleSession, pickPuzzle, bucketKey } from '../src/lib/puzzles';
+import type { Puzzle } from '../src/lib/puzzles';
+
+// Pretas jogam Cf6?? e as brancas dão mate com Dxf7.
+const scholar: Puzzle = {
+  id: 'sch', rating: 800, themes: ['mateIn1'],
+  fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
+  moves: ['g8f6', 'h5f7'],
+};
+// Mate no corredor: Td8# (da base) e Te8# (alternativo).
+const backRank: Puzzle = {
+  id: 'br', rating: 900, themes: ['backRankMate'],
+  fen: '7k/6pp/8/8/8/8/r7/3RR1K1 b - - 0 1',
+  moves: ['a2a3', 'd1d8'],
+};
+// Espeto: Te1+ Rd6 Txe8.
+const skewer: Puzzle = {
+  id: 'sk', rating: 1100, themes: ['skewer'],
+  fen: '4q3/7p/8/4k3/8/8/8/R5K1 b - - 0 1',
+  moves: ['h7h6', 'a1e1', 'e5d6', 'e1e8'],
+};
+const promo: Puzzle = {
+  id: 'pr', rating: 700, themes: ['promotion'],
+  fen: '8/4P3/8/8/8/k7/8/K7 b - - 0 1',
+  moves: ['a3b3', 'e7e8q'],
+};
+
+function started(p: Puzzle) {
+  const s = new PuzzleSession(p);
+  s.playOpponentMove();
+  return s;
+}
+
+describe('PuzzleSession', () => {
+  it('orientation is side to move after opponent move', () => {
+    expect(new PuzzleSession(scholar).orientation).toBe('white');
+    const whiteFirst: Puzzle = { ...promo, fen: '8/4P3/8/8/8/k7/8/K7 w - - 0 1', moves: ['a1b1', 'a3a2'] };
+    expect(new PuzzleSession(whiteFirst).orientation).toBe('black');
+  });
+
+  it('playOpponentMove applies first move', () => {
+    const s = new PuzzleSession(scholar);
+    expect(s.playOpponentMove()).toBe('g8f6');
+    expect(s.fen.split(' ')[1]).toBe('w');
+  });
+
+  it('correct sequence solves', () => {
+    const s = started(skewer);
+    expect(s.tryMove('a1e1')).toBe('correct');
+    expect(s.playOpponentMove()).toBe('e5d6');
+    expect(s.tryMove('e1e8')).toBe('solved');
+    expect(s.failed).toBe(false);
+  });
+
+  it('wrong move fails', () => {
+    const s = started(skewer);
+    const before = s.fen;
+    expect(s.tryMove('a1a7')).toBe('wrong');
+    expect(s.failed).toBe(true);
+    expect(s.fen).toBe(before);
+  });
+
+  it('accepts alternative mating move', () => {
+    const s = started(backRank);
+    expect(s.tryMove('e1e8')).toBe('solved');
+  });
+
+  it('solves the mate from the base too', () => {
+    const s = started(scholar);
+    expect(s.tryMove('h5f7')).toBe('solved');
+  });
+
+  it('accepts promotion move', () => {
+    const s = started(promo);
+    expect(s.tryMove('e7e8q')).toBe('solved');
+  });
+
+  it('rejects underpromotion that is not the solution', () => {
+    const s = started(promo);
+    expect(s.tryMove('e7e8n')).toBe('wrong');
+  });
+
+  it('hint returns origin square', () => {
+    expect(started(skewer).hint()).toBe('a1');
+  });
+
+  it('solution lists remaining moves', () => {
+    const s = started(skewer);
+    expect(s.solution()).toEqual(['a1e1', 'e5d6', 'e1e8']);
+  });
+
+  it('illegal move throws', () => {
+    expect(() => started(skewer).tryMove('a1b3')).toThrow();
+  });
+});
+
+describe('pickPuzzle', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('bucketKey clamps to available range', () => {
+    expect(bucketKey(100)).toBe(600);
+    expect(bucketKey(1234)).toBe(1200);
+    expect(bucketKey(3500)).toBe(2600);
+  });
+
+  it('picks near rating, respects theme and exclude, widens when needed', async () => {
+    const data: Record<string, Puzzle[]> = {
+      'r1000.json': [
+        { ...scholar, id: 'a', rating: 1050, themes: ['fork'] },
+        { ...scholar, id: 'b', rating: 1100, themes: ['pin'] },
+      ],
+      'r1200.json': [{ ...scholar, id: 'c', rating: 1290, themes: ['fork'] }],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const name = url.split('/').pop()!;
+      return { ok: name in data, json: async () => data[name] ?? [] } as Response;
+    }));
+    expect((await pickPuzzle(1100, 'pin')).id).toBe('b');
+    expect((await pickPuzzle(1100, 'fork', new Set(['a']))).id).toBe('c');
+  });
+});
