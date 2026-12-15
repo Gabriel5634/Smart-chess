@@ -1,26 +1,27 @@
 import { scoreToCp, winChance } from '../lib/analysis';
-import type { AnalyzedPosition } from '../lib/analysis';
+import type { Score } from '../lib/engine';
 
 const W = 300;
 const H = 80;
-const COLORS = { imprecisão: '#e0c13a', erro: '#e08a3a', capivarada: '#d95c5c' } as const;
+
+export type GraphPoint = { score: Score; color?: string };
 
 export default function EvalGraph({
-  positions,
+  points,
   total,
   current,
   onSelect,
 }: {
-  positions: AnalyzedPosition[];
+  points: GraphPoint[];
   total: number;
   current: number;
   onSelect: (ply: number) => void;
 }) {
   if (total < 2) return null;
   const x = (i: number) => (i / (total - 1)) * W;
-  const y = (p: AnalyzedPosition) => H / 2 - winChance(scoreToCp(p.score)) * (H / 2 - 2);
-  const line = positions.map((p, i) => `${x(i)},${y(p)}`).join(' ');
-  const area = positions.length ? `0,${H / 2} ${line} ${x(positions.length - 1)},${H / 2}` : '';
+  const y = (p: GraphPoint) => H / 2 - winChance(scoreToCp(p.score)) * (H / 2 - 2);
+  const line = points.map((p, i) => `${x(i)},${y(p)}`).join(' ');
+  const area = points.length ? `0,${H / 2} ${line} ${x(points.length - 1)},${H / 2}` : '';
   return (
     <svg
       className="evalgraph"
@@ -36,9 +37,7 @@ export default function EvalGraph({
       <rect width={W} height={H} fill="#2b313a" />
       <line x1={0} x2={W} y1={H / 2} y2={H / 2} stroke="#566" strokeWidth={0.5} />
       {area && <polygon points={area} fill="rgba(233,228,216,0.75)" />}
-      {positions.map((p, i) =>
-        p.judgment ? <circle key={i} cx={x(i)} cy={y(p)} r={2.5} fill={COLORS[p.judgment]} /> : null,
-      )}
+      {points.map((p, i) => (p.color ? <circle key={i} cx={x(i)} cy={y(p)} r={2.6} fill={p.color} /> : null))}
       <line x1={x(current)} x2={x(current)} y1={0} y2={H} stroke="#e0a73a" strokeWidth={1} />
     </svg>
   );

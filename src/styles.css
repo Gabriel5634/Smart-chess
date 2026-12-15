@@ -92,3 +92,25 @@ textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace;
 .sound-toggle { margin-left: auto; background: transparent; border: none; font-size: 1.2rem; }
 
 .past-banner { border: 1px solid var(--accent); display: flex; flex-direction: column; gap: 0.5rem; }
+
+.sq-badge {
+  position: absolute; top: -6%; right: -6%; width: 42%; height: 42%; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800;
+  font-size: clamp(0.55rem, 1.6vw, 0.85rem); box-shadow: 0 1px 3px rgba(0,0,0,0.5); z-index: 5; pointer-events: none;
+}
+.mv-icon {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.15rem; height: 1.15rem;
+  border-radius: 50%; color: #fff; font-size: 0.65rem; font-weight: 800; margin-right: 0.3rem; padding: 0 0.15rem;
+}
+.review-head { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; text-align: center; }
+.review-head .acc { font-size: 1.8rem; font-weight: 800; border-radius: 8px; padding: 0.3rem; }
+.review-head .acc.white { background: #e9e4d8; color: #1a1a1a; }
+.review-head .acc.black { background: #0f1216; color: #e9e4d8; border: 1px solid #3a4452; }
+.review-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.review-table td { padding: 0.2rem 0.3rem; }
+.review-table td.n { text-align: center; width: 3rem; font-weight: 700; }
+.move-card { display: flex; gap: 0.6rem; align-items: flex-start; }
+.move-card .big-icon {
+  flex: 0 0 auto; width: 2.2rem; height: 2.2rem; border-radius: 50%; color: #fff; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+}

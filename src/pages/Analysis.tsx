@@ -4,17 +4,28 @@ import { Chess } from 'chess.js';
 import Board from '../components/Board';
 import EvalBar, { formatScore } from '../components/EvalBar';
 import EvalGraph from '../components/EvalGraph';
+import type { GraphPoint } from '../components/EvalGraph';
 import MoveList from '../components/MoveList';
+import type { MoveMark } from '../components/MoveList';
 import { Engine } from '../lib/engine';
 import type { AnalysisResult } from '../lib/engine';
-import { analyzeGame, parsePgnSafe } from '../lib/analysis';
-import type { AnalyzedPosition, Judgment } from '../lib/analysis';
+import { parsePgnSafe } from '../lib/analysis';
+import { CLASS_INFO, CLASS_ORDER, reviewGame } from '../lib/review';
+import type { GameReview, ReviewedMove } from '../lib/review';
+import { playSound, soundForMove } from '../lib/sound';
 import { getGame, getGames } from '../lib/storage';
 
 const START = new Chess().fen();
 const DEPTHS = [10, 14, 18];
 
-type Source = { title: string; startFen: string; moves: string[]; orientation: 'white' | 'black' };
+type Source = {
+  title: string;
+  startFen: string;
+  moves: string[];
+  orientation: 'white' | 'black';
+  white?: string;
+  black?: string;
+};
 
 function pvToSan(fen: string, pv: string[], max = 8): string {
   try {
@@ -102,13 +113,15 @@ function Analyzer({ source }: { source: Source }) {
   const total = fens.length;
   const [ply, setPly] = useState(0);
   const [depth, setDepth] = useState(14);
-  const [positions, setPositions] = useState<AnalyzedPosition[]>([]);
+  const [review, setReview] = useState<GameReview | null>(null);
   const [progress, setProgress] = useState(0);
   const [variation, setVariation] = useState<{ base: number; moves: string[] } | null>(null);
   const [live, setLive] = useState<{ fen: string; r: AnalysisResult } | null>(null);
   const [orientation, setOrientation] = useState(source.orientation);
+  const [showBest, setShowBest] = useState(true);
   const batch = useRef<Engine | null>(null);
   const liveEngine = useRef<Engine | null>(null);
+  const prevPly = useRef(0);
 
   useEffect(() => {
     batch.current = Engine.create();
@@ -119,31 +132,29 @@ function Analyzer({ source }: { source: Source }) {
     };
   }, []);
 
-  // Análise da partida inteira.
+  // Revisão da partida inteira.
   useEffect(() => {
     if (source.moves.length === 0) return;
     let cancelled = false;
-    setPositions([]);
+    setReview(null);
     setProgress(0);
     const wrapped = {
-      analyze: async (fen: string, d: number) => {
+      analyze: async (fen: string, d: number, n?: number) => {
         if (cancelled) throw new Error('cancelado');
-        return batch.current!.analyze(fen, d);
+        return batch.current!.analyze(fen, d, n);
       },
     } as unknown as Engine;
-    analyzeGame(
+    reviewGame(
       wrapped,
       source.moves,
       depth,
-      (i, _total, partial) => {
+      (done, _total, partial) => {
         if (cancelled) return;
-        setProgress(i);
-        setPositions([...partial]);
+        setProgress(done);
+        setReview(partial);
       },
       source.startFen,
-    )
-      .then((all) => !cancelled && setPositions(all))
-      .catch(() => undefined);
+    ).catch(() => undefined);
     return () => {
       cancelled = true;
       batch.current?.stop();
@@ -158,9 +169,10 @@ function Analyzer({ source }: { source: Source }) {
   }, [variation, fens]);
 
   const fen = varFen ?? fens[ply];
-  const mainEval = !variation ? positions[ply] : undefined;
+  const mainEval = !variation ? review?.positions[ply] : undefined;
+  const move: ReviewedMove | undefined = !variation && ply > 0 ? review?.moves[ply - 1] : undefined;
 
-  // Análise ao vivo da posição mostrada quando a análise da partida ainda não chegou nela.
+  // Análise ao vivo quando a revisão ainda não chegou na posição (ou numa variante).
   useEffect(() => {
     if (mainEval) return;
     let stale = false;
@@ -171,52 +183,67 @@ function Analyzer({ source }: { source: Source }) {
     };
   }, [fen, depth, mainEval]);
 
-  const shown: { score?: AnalysisResult['score']; bestMove?: string; pv?: string[] } =
-    mainEval ?? (live && live.fen === fen ? live.r : {});
+  const shown: Partial<AnalysisResult> = mainEval ?? (live && live.fen === fen ? live.r : {});
 
+  // Teclado: ← → Home End.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if ((e.target as HTMLElement).tagName === 'TEXTAREA') return;
-      if (e.key === 'ArrowLeft') {
-        setVariation(null);
-        setPly((p) => Math.max(0, p - 1));
-      } else if (e.key === 'ArrowRight') {
-        setVariation(null);
-        setPly((p) => Math.min(total - 1, p + 1));
-      }
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+      const map: Record<string, (p: number) => number> = {
+        ArrowLeft: (p) => Math.max(0, p - 1),
+        ArrowRight: (p) => Math.min(total - 1, p + 1),
+        Home: () => 0,
+        End: () => total - 1,
+      };
+      const f = map[e.key];
+      if (!f) return;
+      e.preventDefault();
+      setVariation(null);
+      setPly(f);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [total]);
 
+  // Som ao avançar um lance.
+  useEffect(() => {
+    if (ply === prevPly.current + 1 && ply > 0) {
+      try {
+        const c = new Chess(fens[ply - 1]);
+        const m = c.move(source.moves[ply - 1]);
+        playSound(soundForMove(m, c));
+      } catch {
+        /* nada */
+      }
+    }
+    prevPly.current = ply;
+  }, [ply, fens, source.moves]);
+
+  function go(p: number) {
+    setVariation(null);
+    setPly(Math.max(0, Math.min(total - 1, p)));
+  }
+
   function onMove(from: string, to: string, promotion?: string): boolean {
     const c = new Chess(fen);
-    let san: string;
+    let m;
     try {
-      san = c.move({ from, to, promotion }).san;
+      m = c.move({ from, to, promotion });
     } catch {
+      playSound('illegal');
       return false;
     }
-    // Se o lance é o próximo da partida, só avança.
-    if (!variation && source.moves[ply] === san) {
+    playSound(soundForMove(m, c));
+    if (!variation && source.moves[ply] === m.san) {
+      prevPly.current = ply + 1;
       setPly(ply + 1);
       return true;
     }
-    setVariation((v) => (v ? { ...v, moves: [...v.moves, san] } : { base: ply, moves: [san] }));
+    setVariation((v) => (v ? { ...v, moves: [...v.moves, m.san] } : { base: ply, moves: [m.san] }));
     return true;
   }
 
-  const judgments: Judgment[] = positions.map((p) => p.judgment);
-  const summary = (color: 'white' | 'black') => {
-    const counts = { imprecisão: 0, erro: 0, capivarada: 0 };
-    positions.forEach((p, i) => {
-      if (!p.judgment || i === 0) return;
-      const mover = fens[i - 1].split(' ')[1] === 'w' ? 'white' : 'black';
-      if (mover === color) counts[p.judgment]++;
-    });
-    return counts;
-  };
-  const best = shown.bestMove;
   const lastMove = useMemo((): [string, string] | undefined => {
     const c = new Chess(source.startFen);
     const list = variation ? [...source.moves.slice(0, variation.base), ...variation.moves] : source.moves.slice(0, ply);
@@ -228,6 +255,25 @@ function Analyzer({ source }: { source: Source }) {
     return last;
   }, [source, ply, variation]);
 
+  const marks: MoveMark[] = [null, ...(review?.moves ?? []).map((m) => ({ ...CLASS_INFO[m.classification] }))];
+  const points: GraphPoint[] = (review?.positions ?? []).map((p, i) => {
+    const m = review?.moves[i - 1];
+    const bad = m && ['imprecisao', 'erro', 'perdido', 'capivarada', 'brilhante', 'otimo'].includes(m.classification);
+    return { score: p.score, color: bad ? CLASS_INFO[m.classification].color : undefined };
+  });
+
+  const goodClasses = ['melhor', 'livro', 'brilhante', 'otimo'];
+  let arrows: [string, string][] = [];
+  if (move && showBest && move.bestUci && !goodClasses.includes(move.classification) && move.bestUci !== move.uci) {
+    arrows = [[move.bestUci.slice(0, 2), move.bestUci.slice(2, 4)]];
+  } else if (!move && shown.bestMove) {
+    arrows = [[shown.bestMove.slice(0, 2), shown.bestMove.slice(2, 4)]];
+  }
+  const badge = move
+    ? { square: move.to, symbol: CLASS_INFO[move.classification].symbol, color: CLASS_INFO[move.classification].color }
+    : undefined;
+  const analyzing = source.moves.length > 0 && progress < total;
+
   return (
     <section className="page">
       <h1>{source.title}</h1>
@@ -238,38 +284,97 @@ function Analyzer({ source }: { source: Source }) {
             fen={fen}
             orientation={orientation}
             onMove={onMove}
-            arrows={best ? [[best.slice(0, 2), best.slice(2, 4)]] : []}
+            arrows={arrows}
             lastMove={lastMove}
+            badge={badge}
           />
         </div>
         <div className="side">
-          {source.moves.length > 0 && progress < total && (
+          {source.moves.length > 0 && (
             <div className="card">
-              <div className="muted">
-                Analisando a partida… {progress}/{total}
+              <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                <strong>Revisão da partida</strong>
+                <label className="row">
+                  Profundidade
+                  <select value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
+                    {DEPTHS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
-              <div className="progress">
-                <div style={{ width: `${(progress / total) * 100}%` }} />
+              {analyzing && (
+                <div style={{ marginBottom: '0.6rem' }}>
+                  <div className="muted">
+                    Analisando… {progress}/{total} posições
+                  </div>
+                  <div className="progress">
+                    <div style={{ width: `${(progress / total) * 100}%` }} />
+                  </div>
+                </div>
+              )}
+              <div className="muted" style={{ textAlign: 'center' }}>Precisão</div>
+              <div className="review-head">
+                <div>
+                  <div className="muted">{source.white ?? 'Brancas'}</div>
+                  <div className="acc white">{review?.accuracy.white?.toFixed(1) ?? '—'}</div>
+                </div>
+                <div>
+                  <div className="muted">{source.black ?? 'Pretas'}</div>
+                  <div className="acc black">{review?.accuracy.black?.toFixed(1) ?? '—'}</div>
+                </div>
               </div>
+              <table className="review-table" aria-label="Resumo da partida" style={{ marginTop: '0.6rem' }}>
+                <tbody>
+                  {CLASS_ORDER.map((c) => (
+                    <tr key={c}>
+                      <td className="n">{review?.counts.white[c] ?? 0}</td>
+                      <td>
+                        <span className="mv-icon" style={{ background: CLASS_INFO[c].color }}>
+                          {CLASS_INFO[c].symbol}
+                        </span>
+                        {CLASS_INFO[c].label}
+                      </td>
+                      <td className="n">{review?.counts.black[c] ?? 0}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
+
           <div className="card">
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <strong style={{ fontSize: '1.3rem' }}>{formatScore(shown.score)}</strong>
-              <label className="row">
-                Profundidade
-                <select value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
-                  {DEPTHS.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="muted" style={{ marginTop: '0.4rem' }}>
-              Melhor linha: {shown.pv ? pvToSan(fen, shown.pv) || '—' : 'calculando…'}
-            </div>
+            {move ? (
+              <div className="move-card">
+                <span className="big-icon" style={{ background: CLASS_INFO[move.classification].color }}>
+                  {CLASS_INFO[move.classification].symbol}
+                </span>
+                <div>
+                  <div>{move.comment}</div>
+                  {move.bestLineSan.length > 0 && !goodClasses.includes(move.classification) && (
+                    <div className="muted" style={{ marginTop: '0.3rem' }}>
+                      Melhor linha: {move.bestLineSan.join(' ')}
+                    </div>
+                  )}
+                  <label className="row muted" style={{ marginTop: '0.4rem', fontSize: '0.85rem' }}>
+                    <input type="checkbox" checked={showBest} onChange={(e) => setShowBest(e.target.checked)} />
+                    Mostrar seta do melhor lance
+                  </label>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <strong style={{ fontSize: '1.2rem' }}>{formatScore(shown.score)}</strong>
+                <div className="muted" style={{ marginTop: '0.3rem' }}>
+                  Melhor linha: {shown.pv ? pvToSan(fen, shown.pv) || '—' : 'calculando…'}
+                </div>
+                {source.moves.length > 0 && ply > 0 && !variation && (
+                  <div className="muted">Aguardando a revisão deste lance…</div>
+                )}
+              </div>
+            )}
             {variation && (
               <div style={{ marginTop: '0.6rem' }}>
                 <div>Variante: {variation.moves.join(' ')}</div>
@@ -279,49 +384,20 @@ function Analyzer({ source }: { source: Source }) {
               </div>
             )}
           </div>
+
           {source.moves.length > 0 && (
             <>
-              <EvalGraph
-                positions={positions}
-                total={total}
-                current={ply}
-                onSelect={(p) => {
-                  setVariation(null);
-                  setPly(p);
-                }}
-              />
+              <EvalGraph points={points} total={total} current={ply} onSelect={go} />
               <div className="card">
                 <div className="row">
-                  <button onClick={() => { setVariation(null); setPly(0); }} aria-label="Início">⏮</button>
-                  <button onClick={() => { setVariation(null); setPly((p) => Math.max(0, p - 1)); }} aria-label="Anterior">◀</button>
-                  <button onClick={() => { setVariation(null); setPly((p) => Math.min(total - 1, p + 1)); }} aria-label="Próximo">▶</button>
-                  <button onClick={() => { setVariation(null); setPly(total - 1); }} aria-label="Fim">⏭</button>
+                  <button onClick={() => go(0)} aria-label="Início">⏮</button>
+                  <button onClick={() => go(ply - 1)} aria-label="Anterior">◀</button>
+                  <button onClick={() => go(ply + 1)} aria-label="Próximo">▶</button>
+                  <button onClick={() => go(total - 1)} aria-label="Fim">⏭</button>
                   <button onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}>Virar</button>
                 </div>
-                <MoveList
-                  moves={source.moves}
-                  judgments={judgments}
-                  current={variation ? -1 : ply}
-                  onSelect={(p) => {
-                    setVariation(null);
-                    setPly(p);
-                  }}
-                />
+                <MoveList moves={source.moves} marks={marks} current={variation ? -1 : ply} onSelect={go} />
               </div>
-              {progress === total && (
-                <div className="card">
-                  <strong>Resumo</strong>
-                  {(['white', 'black'] as const).map((c) => {
-                    const s = summary(c);
-                    return (
-                      <div key={c}>
-                        {c === 'white' ? 'Brancas' : 'Pretas'}: {s.imprecisão} imprecisões ·{' '}
-                        {s.erro} erros · {s.capivarada} capivaradas
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
             </>
           )}
           <Link to="/analisar">← Outras partidas</Link>
@@ -350,7 +426,14 @@ export default function Analysis() {
     if (gameId === 'pgn') {
       const r = parsePgnSafe(state.pgn ?? '');
       if (!r.ok) return 'invalid';
-      return { title: 'Análise de PGN', startFen: r.startFen ?? START, moves: r.moves, orientation: 'white' };
+      return {
+        title: 'Revisão de PGN',
+        startFen: r.startFen ?? START,
+        moves: r.moves,
+        orientation: 'white',
+        white: r.headers.White,
+        black: r.headers.Black,
+      };
     }
     const g = getGame(gameId);
     if (!g) return 'invalid';
@@ -361,6 +444,8 @@ export default function Analysis() {
       startFen: r.startFen ?? START,
       moves: r.moves,
       orientation: g.userColor,
+      white: r.headers.White,
+      black: r.headers.Black,
     };
   }, [gameId, state.fen, state.pgn]);
 

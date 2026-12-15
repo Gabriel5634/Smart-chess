@@ -13,6 +13,8 @@ export type BoardProps = {
   arrows?: [string, string][];
   highlights?: string[];
   lastMove?: [string, string];
+  /** Ícone de classificação do lance, desenhado no canto da casa. */
+  badge?: { square: string; symbol: string; color: string };
 };
 
 const LIGHT = '#e9e4d8';
@@ -45,7 +47,7 @@ function isPromotion(fen: string, from: string, to: string): boolean {
   }
 }
 
-export default function Board({ fen, orientation, onMove, arrows, highlights, lastMove }: BoardProps) {
+export default function Board({ fen, orientation, onMove, arrows, highlights, lastMove, badge }: BoardProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<{ from: string; to: string } | null>(null);
   const turn = fen.split(' ')[1] === 'b' ? 'b' : 'w';
@@ -92,6 +94,18 @@ export default function Board({ fen, orientation, onMove, arrows, highlights, la
           allowDragging: Boolean(onMove),
           arrows: boardArrows,
           squareStyles,
+          squareRenderer: badge
+            ? ({ square, children }) => (
+                <div style={{ width: '100%', height: '100%', position: 'relative', ...squareStyles[square] }}>
+                  {children}
+                  {square === badge.square && (
+                    <span className="sq-badge" style={{ background: badge.color }} aria-label={`Classificação ${badge.symbol}`}>
+                      {badge.symbol}
+                    </span>
+                  )}
+                </div>
+              )
+            : undefined,
           lightSquareStyle: { backgroundColor: LIGHT },
           darkSquareStyle: { backgroundColor: DARK },
           animationDurationInMs: 200,

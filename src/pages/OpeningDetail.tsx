@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import Board from '../components/Board';
 import { getOpening } from '../lib/openings';
+import { playSound, soundForMove } from '../lib/sound';
 
 export default function OpeningDetail() {
   const { id } = useParams();
@@ -12,14 +13,20 @@ export default function OpeningDetail() {
 
   const steps = useMemo(() => {
     const c = new Chess();
-    const out = [{ fen: c.fen(), last: undefined as [string, string] | undefined }];
+    const out = [{ fen: c.fen(), last: undefined as [string, string] | undefined, sound: 'move' as ReturnType<typeof soundForMove> }];
     for (const m of o?.moves ?? []) {
       const mv = c.move(m);
-      out.push({ fen: c.fen(), last: [mv.from, mv.to] });
+      out.push({ fen: c.fen(), last: [mv.from, mv.to], sound: soundForMove(mv, c) });
     }
     return out;
   }, [o]);
   const max = steps.length - 1;
+  const prev = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (prev.current !== null && ply === prev.current + 1) playSound(steps[ply].sound);
+    prev.current = ply;
+  }, [ply, steps]);
 
   useEffect(() => {
     setPly(max);

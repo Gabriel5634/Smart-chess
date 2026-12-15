@@ -1,15 +1,14 @@
-import type { Judgment } from '../lib/analysis';
-
-const MARK: Record<string, string> = { imprecisão: '?!', erro: '?', capivarada: '??' };
+export type MoveMark = { symbol: string; color: string; label: string } | null;
 
 export default function MoveList({
   moves,
-  judgments,
+  marks,
   current,
   onSelect,
 }: {
   moves: string[];
-  judgments: Judgment[];
+  /** Indexado pelo meio-lance (1 = primeiro lance). */
+  marks: MoveMark[];
   current: number;
   onSelect: (ply: number) => void;
 }) {
@@ -20,20 +19,25 @@ export default function MoveList({
       {rows.map((i) => (
         <div className="movelist-row" key={i}>
           <span className="muted">{i / 2 + 1}.</span>
-          {[i, i + 1].map((j) =>
-            j < moves.length ? (
+          {[i, i + 1].map((j) => {
+            if (j >= moves.length) return <span key={j} />;
+            const mark = marks[j + 1];
+            return (
               <button
                 key={j}
-                className={`mv ${current === j + 1 ? 'current' : ''} ${judgments[j + 1] ? `j-${judgments[j + 1]}` : ''}`}
+                className={`mv ${current === j + 1 ? 'current' : ''}`}
                 onClick={() => onSelect(j + 1)}
+                title={mark?.label}
               >
+                {mark && (
+                  <span className="mv-icon" style={{ background: mark.color }}>
+                    {mark.symbol}
+                  </span>
+                )}
                 {moves[j]}
-                {judgments[j + 1] ? MARK[judgments[j + 1]!] : ''}
               </button>
-            ) : (
-              <span key={j} />
-            ),
-          )}
+            );
+          })}
         </div>
       ))}
     </div>
