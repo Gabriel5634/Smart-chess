@@ -18,12 +18,14 @@ let calls = 0;
 vi.mock('../src/lib/engine', () => ({
   Engine: {
     create: () => ({
-      play: async () => {
+      candidates: async () => {
         calls++;
         const r = replies.shift();
         if (r instanceof Error) throw r;
-        return r ?? '';
+        const m = r ?? '';
+        return { bestMove: m, lines: m ? [{ score: { cp: 0 }, pv: [m] }] : [] };
       },
+      newGame: async () => {},
       analyze: () => new Promise(() => {}),
       stop: () => {},
       terminate: () => {},

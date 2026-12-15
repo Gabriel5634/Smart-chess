@@ -4,7 +4,8 @@ import { Chess } from 'chess.js';
 import type { Move } from 'chess.js';
 import Board from '../components/Board';
 import { Engine } from '../lib/engine';
-import { LEVELS, pickRandomMove } from '../lib/levels';
+import { LEVELS, levelConfig } from '../lib/levels';
+import { chooseMove, waitMinResponse } from '../lib/opponent';
 import { gameOverReason, resultFor } from '../lib/game';
 import type { GameResult } from '../lib/game';
 import { addGame } from '../lib/storage';
@@ -92,15 +93,15 @@ export default function Play() {
   async function engineMove(user: Color) {
     const my = ++token.current;
     const c = chess.current;
-    const lvl = LEVELS[level - 1];
     setThinking(true);
     setEngineError(null);
+    const startedAt = performance.now();
     let uci: string;
     try {
-      uci =
-        Math.random() < lvl.randomMoveChance
-          ? await new Promise<string>((r) => setTimeout(() => r(pickRandomMove(c.fen())), 300))
-          : await engine.current!.play(c.fen(), lvl.skill, lvl.movetimeMs);
+      // Força: candidatos do motor + erros controlados do nível. Tempo: espera mínima à parte.
+      const choice = await chooseMove(engine.current!, c.fen(), level);
+      uci = choice?.move ?? '';
+      await waitMinResponse(startedAt, levelConfig(level).minResponseMs);
     } catch (err) {
       if (my !== token.current) return;
       setThinking(false);
@@ -126,6 +127,8 @@ export default function Play() {
   function start() {
     const user: Color = colorChoice === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : colorChoice;
     cancelEngine();
+    // Partida nova: o motor esquece a memória (hash) da anterior. Se falhar, o erro aparece no lance.
+    engine.current?.newGame().catch(() => {});
     chess.current = new Chess();
     setUserColor(user);
     setOrientation(user);

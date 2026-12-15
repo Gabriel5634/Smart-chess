@@ -1,6 +1,8 @@
 import { Chess } from 'chess.js';
 import { parseBestMove, parseInfo } from './uci';
 import type { Score } from './uci';
+import { fullStrengthCommands, goCommand } from './levels';
+import type { SearchSpec } from './levels';
 
 export type { Score } from './uci';
 
@@ -184,6 +186,8 @@ export class Engine {
       await this.boot();
       if (signal?.aborted) throw abortError();
       this.busy = true;
+      // Um stop de um pedido antigo não vale para este.
+      this.interrupted = false;
       try {
         return await task();
       } finally {
@@ -247,20 +251,31 @@ export class Engine {
   /** Avalia a posição. Avaliação sempre do ponto de vista das brancas. */
   analyze(fen: string, depth: number, multipv = 1, signal?: AbortSignal): Promise<AnalysisResult> {
     return this.run(() => {
-      this.post('setoption name Skill Level value 20');
-      this.post(`setoption name MultiPV value ${multipv}`);
+      for (const cmd of fullStrengthCommands(multipv)) this.post(cmd);
       return this.search(fen, `go depth ${depth}`, this.timeouts.searchMs);
     }, signal);
   }
 
-  /** Escolhe um lance (UCI) com força limitada. */
-  play(fen: string, skill: number, movetimeMs: number): Promise<string> {
+  /** Começo de partida: limpa a memória (hash) da partida anterior. */
+  newGame(): Promise<void> {
     return this.run(async () => {
-      this.post(`setoption name Skill Level value ${skill}`);
-      this.post('setoption name MultiPV value 1');
-      const r = await this.search(fen, `go movetime ${movetimeMs}`, movetimeMs + this.timeouts.searchMs);
-      return r.bestMove;
+      this.post('ucinewgame');
+      await this.request('isready', (l) => l === 'readyok', this.timeouts.initMs);
     });
+  }
+
+  /**
+   * Os `spec.multipv` melhores lances, com força total e limites que não dependem da máquina.
+   * Quem escolhe entre eles é o move-select. Avaliações do ponto de vista das brancas.
+   */
+  candidates(fen: string, spec: SearchSpec, signal?: AbortSignal): Promise<AnalysisResult> {
+    return this.run(async () => {
+      for (const cmd of fullStrengthCommands(spec.multipv)) this.post(cmd);
+      // Garante que as opções foram aplicadas antes da busca.
+      await this.request('isready', (l) => l === 'readyok', this.timeouts.initMs);
+      if (this.interrupted) throw abortError();
+      return this.search(fen, goCommand(spec), this.timeouts.searchMs);
+    }, signal);
   }
 
   /** Interrompe a busca em andamento; ela rejeita com AbortError em vez de devolver um lance parcial. */

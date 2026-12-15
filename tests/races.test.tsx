@@ -23,11 +23,13 @@ const plays: ReturnType<typeof deferred<string>>[] = [];
 vi.mock('../src/lib/engine', () => ({
   Engine: {
     create: () => ({
-      play: () => {
+      candidates: () => {
         const d = deferred<string>();
         plays.push(d);
-        return d.promise;
+        // O motor responde com um único candidato: o lance que o teste mandar.
+        return d.promise.then((m) => ({ bestMove: m, lines: m ? [{ score: { cp: 0 }, pv: [m] }] : [] }));
       },
+      newGame: async () => {},
       analyze: () => new Promise(() => {}),
       stop: () => {},
       terminate: () => {},
