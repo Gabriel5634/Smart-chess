@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js';
-import type { Color, PieceSymbol, Square } from 'chess.js';
+import type { PieceSymbol } from 'chess.js';
 import type { AnalysisResult, Engine, Score } from './engine';
 import { scoreToCp, winChance } from './analysis';
 import { OPENINGS } from './openings';
@@ -70,17 +70,19 @@ export function isSacrifice(fen: string, uci: string): boolean {
   const value = VALUE[m.promotion ?? m.piece];
   const captured = m.captured ? VALUE[m.captured] : 0;
   if (value - captured < 2) return false;
-  const me: Color = m.color;
-  const them: Color = me === 'w' ? 'b' : 'w';
-  const to = m.to as Square;
-  const defenders = c.attackers(to, me);
-  const attackers = c
-    .attackers(to, them)
-    .map((sq) => c.get(sq)!.type)
-    .filter((t) => t !== 'k' || defenders.length === 0);
-  if (attackers.length === 0) return false;
-  if (defenders.length === 0) return true;
-  return Math.min(...attackers.map((t) => VALUE[t] || 99)) < value;
+  // Só lances legais contam: uma peça cravada não ataca nem defende.
+  const to = m.to;
+  const takes = c.moves({ verbose: true }).filter((x) => x.to === to);
+  if (takes.length === 0) return false;
+  let cheapest = Infinity;
+  for (const t of takes) {
+    c.move(t);
+    const recapture = c.moves({ verbose: true }).some((x) => x.to === to);
+    c.undo();
+    if (!recapture) return true; // pendurada: o adversário ganha a peça de graça
+    cheapest = Math.min(cheapest, VALUE[t.piece] || 99);
+  }
+  return cheapest < value;
 }
 
 const key = (fen: string) => fen.split(' ').slice(0, 4).join(' ');

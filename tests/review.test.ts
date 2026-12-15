@@ -183,3 +183,14 @@ describe('isSacrifice: posições de referência', () => {
     expect(isSacrifice('7k/4P3/8/8/8/8/8/K7 w - - 0 1', 'e7e8q')).toBe(false);
   });
 });
+
+describe('isSacrifice: peças cravadas', () => {
+  it('a defender pinned to its king does not defend', () => {
+    // Cavalo vai para c2; só a torre e2 "defende", mas ela está cravada pela torre e8.
+    expect(isSacrifice('4r2k/8/8/8/b7/8/4R3/N3K3 w - - 0 1', 'a1c2')).toBe(true);
+  });
+  it('a pinned attacker cannot take the piece', () => {
+    // Dama branca vai para d5; o único atacante (cavalo f6) está cravado contra o rei h8.
+    expect(isSacrifice('7k/8/5n2/8/8/2B5/8/3QK3 w - - 0 1', 'd1d5')).toBe(false);
+  });
+});
