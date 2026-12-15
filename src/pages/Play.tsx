@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import type { Move } from 'chess.js';
 import Board from '../components/Board';
+import MoveList from '../components/MoveList';
 import { Engine } from '../lib/engine';
 import { LEVELS, levelConfig } from '../lib/levels';
 import { chooseMove, waitMinResponse } from '../lib/opponent';
@@ -303,15 +304,13 @@ export default function Play() {
               </div>
             </div>
           )}
-          <div className="card">
-            <div className="muted">Lances</div>
-            <div className="play-moves">
-              {chess.current
-                .history()
-                .map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${m}` : m))
-                .join(' ') || '—'}
-            </div>
-          </div>
+          <MoveList
+            moves={history.map((m) => m.san)}
+            marks={[]}
+            current={view ?? history.length}
+            onSelect={(ply) => setView(ply >= history.length ? null : ply)}
+            result={over?.result}
+          />
         </div>
       </div>
     </section>
