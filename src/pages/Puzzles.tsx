@@ -211,8 +211,16 @@ export default function Puzzles() {
               <button onClick={showSolution} disabled={!playing}>
                 Ver solução
               </button>
-              <button className="primary" onClick={() => void next()}>
-                Próximo
+              <button
+                className="primary"
+                title={playing ? 'Pular um problema sem resolver conta como erro' : undefined}
+                onClick={() => {
+                  // Pular sem resolver conta como erro: senão daria para escolher só os fáceis.
+                  if (playing) settle(false);
+                  void next();
+                }}
+              >
+                {playing ? 'Pular' : 'Próximo'}
               </button>
               <button onClick={() => navigate('/analisar', { state: { fen } })} disabled={!s}>
                 Analisar posição

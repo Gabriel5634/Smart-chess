@@ -49,3 +49,55 @@ describe('Puzzles: visão do passado', () => {
     expect(board.props!.onMove).toBeDefined();
   });
 });
+
+describe('Puzzles: pular', () => {
+  it('skipping an unsolved puzzle counts as a failure', async () => {
+    vi.useFakeTimers();
+    const { getPuzzleRating, getPuzzleHistory } = await import('../src/lib/storage');
+    const { default: Puzzles } = await import('../src/pages/Puzzles');
+    render(
+      <MemoryRouter>
+        <Puzzles />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Pular|Próximo/ }));
+      await vi.runAllTimersAsync();
+    });
+    expect(getPuzzleRating()).toBeLessThan(1200);
+    expect(getPuzzleHistory()).toEqual([expect.objectContaining({ id: 'sk', solved: false })]);
+  });
+
+  it('next after solving does not change the rating again', async () => {
+    vi.useFakeTimers();
+    const { getPuzzleRating } = await import('../src/lib/storage');
+    const { default: Puzzles } = await import('../src/pages/Puzzles');
+    render(
+      <MemoryRouter>
+        <Puzzles />
+      </MemoryRouter>,
+    );
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    act(() => {
+      board.props!.onMove!('a1', 'e1');
+    });
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    act(() => {
+      board.props!.onMove!('e1', 'e8');
+    });
+    const after = getPuzzleRating();
+    expect(after).toBeGreaterThan(1200);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+      await vi.runAllTimersAsync();
+    });
+    expect(getPuzzleRating()).toBe(after);
+  });
+});
