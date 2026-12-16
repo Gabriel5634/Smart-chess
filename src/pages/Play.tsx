@@ -5,7 +5,9 @@ import type { Move } from 'chess.js';
 import Board from '../components/Board';
 import MoveList from '../components/MoveList';
 import { Engine } from '../lib/engine';
-import { LEVELS, levelConfig } from '../lib/levels';
+import { LEVELS, LUA, LUA_RATING, levelConfig } from '../lib/levels';
+import Lua from '../components/Lua';
+import type { LuaMood } from '../lib/lua';
 import { chooseMove, waitMinResponse } from '../lib/opponent';
 import { gameOverReason, resultFor } from '../lib/game';
 import type { GameResult } from '../lib/game';
@@ -15,6 +17,20 @@ import { useBrowse } from '../lib/browse';
 
 type Color = 'white' | 'black';
 type Over = { result: GameResult; reason: string; gameId: string; saved: boolean };
+type Opponent = 'stockfish' | 'lua';
+
+function opponentName(op: Opponent): string {
+  return op === 'lua' ? 'Lua' : 'Stockfish';
+}
+
+/** Humor da Lua na partida: pensa no lance dela, comemora se vencer, se assusta se perder. */
+function luaMood(over: Over | null, thinking: boolean, user: Color): LuaMood {
+  if (over) {
+    if (over.result === '1/2-1/2') return 'feliz';
+    return (over.result === '1-0') === (user === 'white') ? 'assustada' : 'comemorando';
+  }
+  return thinking ? 'pensativa' : 'feliz';
+}
 
 function kingSquare(chess: Chess): string | null {
   if (!chess.inCheck()) return null;
@@ -24,10 +40,10 @@ function kingSquare(chess: Chess): string | null {
   return null;
 }
 
-function resultText(over: Over, user: Color): string {
+function resultText(over: Over, user: Color, op: Opponent): string {
   if (over.result === '1/2-1/2') return `Empate (${over.reason})`;
   const userWon = (over.result === '1-0') === (user === 'white');
-  return `${userWon ? 'Você venceu' : 'Stockfish venceu'} (${over.reason})`;
+  return `${userWon ? 'Você venceu' : `${opponentName(op)} venceu`} (${over.reason})`;
 }
 
 export default function Play() {
@@ -35,6 +51,7 @@ export default function Play() {
   const [phase, setPhase] = useState<'setup' | 'playing'>('setup');
   const [colorChoice, setColorChoice] = useState<Color | 'random'>('white');
   const [level, setLevel] = useState(1);
+  const [opponent, setOpponent] = useState<Opponent>('stockfish');
   const [userColor, setUserColor] = useState<Color>('white');
   const [orientation, setOrientation] = useState<Color>('white');
   const [fen, setFen] = useState(new Chess().fen());
@@ -76,13 +93,22 @@ export default function Play() {
     const result = resultFor(c, resigned);
     if (!result) return false;
     const reason = resigned ? 'desistência' : gameOverReason(c)!;
-    const lvl = LEVELS[level - 1];
-    c.setHeader('Event', 'Partida contra o Stockfish');
+    const isLua = opponent === 'lua';
+    const cfg = isLua ? LUA : LEVELS[level - 1];
+    const name = isLua ? `Lua (${LUA_RATING})` : `Stockfish nível ${cfg.level}`;
+    c.setHeader('Event', isLua ? 'Partida contra a Lua' : 'Partida contra o Stockfish');
     c.setHeader('Date', new Date().toISOString().slice(0, 10).replace(/-/g, '.'));
-    c.setHeader('White', user === 'white' ? 'Você' : `Stockfish nível ${lvl.level}`);
-    c.setHeader('Black', user === 'black' ? 'Você' : `Stockfish nível ${lvl.level}`);
+    c.setHeader('White', user === 'white' ? 'Você' : name);
+    c.setHeader('Black', user === 'black' ? 'Você' : name);
     c.setHeader('Result', result);
-    const { game: g, saved } = addGame({ pgn: c.pgn(), level, userColor: user, result, reason });
+    const { game: g, saved } = addGame({
+      pgn: c.pgn(),
+      level: cfg.level,
+      userColor: user,
+      result,
+      reason,
+      opponent,
+    });
     if (resigned) playSound('end');
     token.current++;
     engine.current?.stop();
@@ -100,9 +126,10 @@ export default function Play() {
     let uci: string;
     try {
       // Força: candidatos do motor + erros controlados do nível. Tempo: espera mínima à parte.
-      const choice = await chooseMove(engine.current!, c.fen(), level);
+      const cfg = opponent === 'lua' ? LUA : levelConfig(level);
+      const choice = await chooseMove(engine.current!, c.fen(), cfg);
       uci = choice?.move ?? '';
-      await waitMinResponse(startedAt, levelConfig(level).minResponseMs);
+      await waitMinResponse(startedAt, cfg.minResponseMs);
     } catch (err) {
       if (my !== token.current) return;
       setThinking(false);
@@ -174,8 +201,17 @@ export default function Play() {
   if (phase === 'setup') {
     return (
       <section className="page">
-        <h1>Jogar contra o Stockfish</h1>
+        <h1>Jogar</h1>
         <div className="card" style={{ maxWidth: 460 }}>
+          <p>Adversário:</p>
+          <div className="row">
+            <button className={opponent === 'stockfish' ? 'primary' : ''} onClick={() => setOpponent('stockfish')}>
+              Stockfish
+            </button>
+            <button className={opponent === 'lua' ? 'primary' : ''} onClick={() => setOpponent('lua')}>
+              Lua
+            </button>
+          </div>
           <p>Escolha sua cor:</p>
           <div className="row">
             {(['white', 'black', 'random'] as const).map((c) => (
@@ -188,20 +224,29 @@ export default function Play() {
               </button>
             ))}
           </div>
-          <p>Nível do Stockfish:</p>
-          <div className="row">
-            {LEVELS.map((l) => (
-              <button
-                key={l.level}
-                className={level === l.level ? 'primary' : ''}
-                onClick={() => setLevel(l.level)}
-                aria-label={`Nível ${l.level}`}
-              >
-                {l.level}
-              </button>
-            ))}
-          </div>
-          <p className="muted">Nível 1 é para iniciantes; nível 8 é o mais forte.</p>
+          {opponent === 'lua' ? (
+            <div className="row" style={{ alignItems: 'center', marginTop: '0.75rem' }}>
+              <Lua mood="pensativa" size={72} />
+              <p>A Lua joga com o Stockfish no nível máximo, sem errar de propósito: rating {LUA_RATING}. Boa sorte!</p>
+            </div>
+          ) : (
+            <>
+              <p>Nível do Stockfish:</p>
+              <div className="row">
+                {LEVELS.map((l) => (
+                  <button
+                    key={l.level}
+                    className={level === l.level ? 'primary' : ''}
+                    onClick={() => setLevel(l.level)}
+                    aria-label={`Nível ${l.level}`}
+                  >
+                    {l.level}
+                  </button>
+                ))}
+              </div>
+              <p className="muted">Nível 1 é para iniciantes; nível 8 é o mais forte.</p>
+            </>
+          )}
           <button className="primary" onClick={start} style={{ marginTop: '0.5rem' }}>
             Começar partida
           </button>
@@ -222,7 +267,7 @@ export default function Play() {
   const check = viewing ? null : kingSquare(chess.current);
   return (
     <section className="page">
-      <h1>Jogar contra o Stockfish · nível {level}</h1>
+      <h1>{opponent === 'lua' ? `Jogar contra a Lua · ${LUA_RATING}` : `Jogar contra o Stockfish · nível ${level}`}</h1>
       <div className="layout">
         <Board
           fen={shownFen}
@@ -242,12 +287,18 @@ export default function Play() {
               </button>
             </div>
           )}
+          {opponent === 'lua' && (
+            <div className="card row" style={{ alignItems: 'center' }}>
+              <Lua mood={luaMood(over, thinking, userColor)} size={64} />
+              <strong>Lua · {LUA_RATING}</strong>
+            </div>
+          )}
           <div className="card">
             <div className="feedback">
               {over
-                ? resultText(over, userColor)
+                ? resultText(over, userColor, opponent)
                 : thinking
-                  ? 'Stockfish pensando…'
+                  ? `${opponentName(opponent)} pensando…`
                   : chess.current.turn() === userColor[0]
                     ? 'Sua vez'
                     : ''}
@@ -283,7 +334,7 @@ export default function Play() {
           </div>
           {over && (
             <div className="card" role="dialog" aria-label="Fim de partida">
-              <div className="feedback">{resultText(over, userColor)}</div>
+              <div className="feedback">{resultText(over, userColor, opponent)}</div>
               {over.saved ? (
                 <p className="muted">A partida foi salva.</p>
               ) : (

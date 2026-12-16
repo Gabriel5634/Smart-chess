@@ -73,6 +73,19 @@ export const LEVELS: LevelConfig[] = [
   },
 ];
 
+/**
+ * A Lua como adversária: o Stockfish no máximo (rating 3200), sem nenhum erro controlado.
+ * Fica fora de LEVELS para não entrar na calibração nem nos 8 níveis; usa `level: 8` só
+ * para guardar a partida (o campo `opponent` da partida salva diz que foi contra a Lua).
+ */
+export const LUA_RATING = 3200;
+export const LUA: LevelConfig = {
+  level: 8,
+  search: { multipv: 1, depth: 24, nodes: 4_000_000 },
+  profile: { errorRate: 0, tacticalRate: 0, tau: 0.02, maxDelta: 0, maxTacticalDelta: 0, materialScale: 9, alwaysMateInOne: true },
+  minResponseMs: 300,
+};
+
 export function levelConfig(level: number): LevelConfig {
   const c = LEVELS[level - 1];
   if (!c) throw new Error(`Nível inválido: ${level}`);

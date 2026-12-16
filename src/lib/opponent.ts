@@ -3,7 +3,7 @@
  * Não depende do navegador: o script de calibração usa a mesma função com outro motor.
  */
 import { levelConfig } from './levels.ts';
-import type { SearchSpec } from './levels.ts';
+import type { LevelConfig, SearchSpec } from './levels.ts';
 import { selectMove } from './move-select.ts';
 import type { CandidateLine, Choice } from './move-select.ts';
 
@@ -19,10 +19,10 @@ export type CandidateSource = {
 export async function chooseMove(
   source: CandidateSource,
   fen: string,
-  level: number,
+  level: number | LevelConfig,
   rng: () => number = Math.random,
 ): Promise<Choice | null> {
-  const cfg = levelConfig(level);
+  const cfg = typeof level === 'number' ? levelConfig(level) : level;
   // A tentativa de erro tático é sorteada antes da busca: só nesses lances (raros) pedimos mais
   // candidatos, porque entre os poucos melhores de uma busca forte quase nunca há um que perca material.
   const tacticalAttempt = rng() < cfg.profile.tacticalRate;

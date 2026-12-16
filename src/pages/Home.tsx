@@ -3,7 +3,7 @@ import { getGames, getPuzzleRating } from '../lib/storage';
 
 const SECTIONS = [
   { to: '/problemas', glyph: '♘', title: 'Problemas', text: 'Encontre o melhor lance e suba seu rating.' },
-  { to: '/jogar', glyph: '♔', title: 'Jogar', text: 'Enfrente o Stockfish em 8 níveis de força.' },
+  { to: '/jogar', glyph: '♔', title: 'Jogar', text: 'Enfrente o Stockfish em 8 níveis de força, ou a Lua no máximo.' },
   { to: '/analisar', glyph: '♗', title: 'Analisar', text: 'Veja seus erros e os melhores lances.' },
   { to: '/aberturas', glyph: '♖', title: 'Aberturas', text: '50 aberturas e 50 defesas explicadas.' },
   { to: '/historia', glyph: '♕', title: 'História', text: 'Partidas clássicas comentadas pela Lua.' },

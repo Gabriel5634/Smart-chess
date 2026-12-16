@@ -13,6 +13,8 @@ export type SavedGame = {
   userColor: 'white' | 'black';
   result: '1-0' | '0-1' | '1/2-1/2';
   reason: string;
+  /** Contra quem foi; ausente em partidas antigas (= Stockfish). */
+  opponent?: 'stockfish' | 'lua';
 };
 
 export type PuzzleRecord = { id: string; solved: boolean; date: string };
@@ -48,7 +50,8 @@ function isGame(g: unknown): g is SavedGame {
     (x.level as number) <= LEVELS.length &&
     (x.userColor === 'white' || x.userColor === 'black') &&
     (x.result === '1-0' || x.result === '0-1' || x.result === '1/2-1/2') &&
-    typeof x.reason === 'string'
+    typeof x.reason === 'string' &&
+    (x.opponent === undefined || x.opponent === 'stockfish' || x.opponent === 'lua')
   );
 }
 

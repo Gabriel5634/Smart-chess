@@ -101,7 +101,7 @@ function GamePicker() {
             {games.map((g) => (
               <li key={g.id} className="row" style={{ flexWrap: 'nowrap' }}>
                 <button style={{ flex: 1 }} onClick={() => navigate(`/analisar/${g.id}`)}>
-                  {new Date(g.date).toLocaleString('pt-BR')} · nível {g.level} · você de{' '}
+                  {new Date(g.date).toLocaleString('pt-BR')} · {g.opponent === 'lua' ? 'Lua' : `nível ${g.level}`} · você de{' '}
                   {g.userColor === 'white' ? 'brancas' : 'pretas'} · {g.result} ({g.reason})
                 </button>
                 <button
@@ -525,7 +525,7 @@ export default function Analysis() {
     const r = parsePgnSafe(g.pgn);
     if (!r.ok) return 'invalid';
     return {
-      title: `Partida contra o Stockfish nível ${g.level}`,
+      title: g.opponent === 'lua' ? 'Partida contra a Lua' : `Partida contra o Stockfish nível ${g.level}`,
       startFen: r.startFen ?? START,
       moves: r.moves,
       orientation: g.userColor,

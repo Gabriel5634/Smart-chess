@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LEVELS, fullStrengthCommands, goCommand, levelConfig } from '../src/lib/levels';
+import { LEVELS, LUA, fullStrengthCommands, goCommand, levelConfig } from '../src/lib/levels';
 import { chooseFrom, describeCandidates, seededRng } from '../src/lib/move-select';
 import type { CandidateLine } from '../src/lib/move-select';
 import { TACTICAL_MULTIPV, chooseMove } from '../src/lib/opponent';
@@ -116,5 +116,28 @@ describe('chooseMove', () => {
   it('returns null when the engine has no move', async () => {
     const src = { candidates: async () => ({ bestMove: '', lines: [] }) };
     expect(await chooseMove(src, '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', 1)).toBeNull();
+  });
+});
+
+describe('LUA (adversária no máximo)', () => {
+  it('searches at least as hard as level 8 and never errs on purpose', () => {
+    const top = LEVELS[LEVELS.length - 1].search;
+    expect(LUA.search.depth).toBeGreaterThanOrEqual(top.depth);
+    expect(LUA.search.nodes).toBeGreaterThanOrEqual(top.nodes);
+    expect(LUA.profile.errorRate).toBe(0);
+    expect(LUA.profile.tacticalRate).toBe(0);
+  });
+  it('always plays the engine best move, even with an rng that would force errors', async () => {
+    const seen: { multipv: number }[] = [];
+    const src = {
+      candidates: async (_fen: string, spec: { multipv: number }) => {
+        seen.push(spec);
+        return { bestMove: 'd2d4', lines: [{ score: { cp: 30 }, pv: ['d2d4'] }] };
+      },
+    };
+    const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const c = await chooseMove(src, fen, LUA, () => 0);
+    expect(c?.move).toBe('d2d4');
+    expect(seen[0]).toEqual(LUA.search);
   });
 });
