@@ -144,11 +144,14 @@ button.primary:hover:not(:disabled), .button-like.primary:hover { background: va
 .topbar nav a:hover { color: var(--graphite); }
 .topbar nav a.active { color: var(--ink); border-bottom-color: var(--ink); }
 .topbar-tools { margin-left: auto; display: flex; gap: 0.25rem; }
-.sound-toggle, .theme-toggle {
+.sound-toggle, .theme-toggle, .board-style-toggle {
   display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
   background: transparent; border-color: transparent; color: var(--muted); border-radius: 50%;
 }
-.sound-toggle:hover:not(:disabled), .theme-toggle:hover:not(:disabled) { color: var(--ink); background: var(--panel-2); border-color: transparent; }
+.sound-toggle:hover:not(:disabled), .theme-toggle:hover:not(:disabled), .board-style-toggle:hover:not(:disabled) {
+  color: var(--ink); background: var(--panel-2); border-color: transparent;
+}
+.board-style-toggle { font-family: var(--font-ui); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.02em; }
 
 /* ---------- Página ---------- */
 main { max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
@@ -174,6 +177,27 @@ main { max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
   background: var(--veil); z-index: 10;
 }
 .promo button { font-size: 2.6rem; width: 4rem; height: 4rem; padding: 0; background: var(--sheet); line-height: 1; }
+
+/* Tabuleiro 3D: a moldura faz parte da cena, então o invólucro não tem borda própria. */
+.board-wrap.board-3d {
+  padding: 0; border-radius: var(--radius);
+  background: radial-gradient(120% 90% at 50% 35%, var(--sheet) 0%, var(--paper) 75%);
+}
+.board3d-canvas { display: block; width: 100%; aspect-ratio: 1; touch-action: none; outline: none; border-radius: inherit; }
+.board-loading {
+  display: grid; place-items: center; aspect-ratio: 1; color: var(--muted); font-size: 0.95rem;
+  border: 1px solid var(--rule);
+}
+.board3d-reset {
+  position: absolute; top: 0.5rem; right: 0.5rem; width: 2.1rem; height: 2.1rem; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; color: var(--muted);
+  background: var(--sheet); border-color: var(--rule); opacity: 0.9;
+}
+.board3d-reset:hover:not(:disabled) { color: var(--ink); opacity: 1; }
+/* No 3D o selo flutua sobre a peça; a cena move o selo a cada quadro. */
+.sq-badge.sq-badge-3d {
+  top: 0; left: 0; right: auto; width: 1.9rem; height: 1.9rem; font-size: 0.85rem; visibility: hidden;
+}
 
 .feedback { font-weight: 700; font-size: 1.15rem; }
 .feedback.ok { color: var(--ok); }
