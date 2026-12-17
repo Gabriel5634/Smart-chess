@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
 import { isSoundOn, playSound, setSoundOn } from './lib/sound';
 import { setTheme, useTheme } from './lib/theme';
+import { canUse3D, setBoardStyle, useBoardStyle } from './lib/board-style';
 import Home from './pages/Home';
 import Puzzles from './pages/Puzzles';
 import Play from './pages/Play';
@@ -86,6 +87,35 @@ function ThemeToggle() {
   );
 }
 
+function BoardStyleToggle() {
+  const style = useBoardStyle();
+  const [unsupported, setUnsupported] = useState(false);
+  const is3d = style === '3d';
+  const label = unsupported
+    ? 'Tabuleiro 3D indisponível: o navegador não tem WebGL'
+    : is3d
+      ? 'Usar tabuleiro 2D'
+      : 'Usar tabuleiro 3D';
+  return (
+    <button
+      className="board-style-toggle"
+      aria-label={label}
+      title={label}
+      aria-pressed={is3d}
+      disabled={unsupported}
+      onClick={() => {
+        if (!is3d && !canUse3D()) {
+          setUnsupported(true);
+          return;
+        }
+        setBoardStyle(is3d ? '2d' : '3d');
+      }}
+    >
+      {is3d ? '2D' : '3D'}
+    </button>
+  );
+}
+
 export default function App() {
   return (
     <HashRouter>
@@ -102,6 +132,7 @@ export default function App() {
           ))}
         </nav>
         <div className="topbar-tools">
+          <BoardStyleToggle />
           <ThemeToggle />
           <SoundToggle />
         </div>

@@ -12,7 +12,9 @@
     "postinstall": "node scripts/copy-stockfish.mjs"
   },
   "dependencies": {
+    "@babylonjs/core": "^9.40.0",
     "chess.js": "^1.4.0",
+    "earcut": "^3.2.5",
     "react": "^19.3.1",
     "react-chessboard": "^5.12.4",
     "react-dom": "^19.3.1",
