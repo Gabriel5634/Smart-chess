@@ -124,7 +124,7 @@ button.primary:hover:not(:disabled), .button-like.primary:hover { background: va
 /* ---------- Cabeçalho ---------- */
 .topbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 2rem;
-  max-width: 1180px; margin: 0 auto; padding: 1rem 1.25rem 0.9rem;
+  max-width: 1400px; margin: 0 auto; padding: 1rem 1.25rem 0.9rem;
   border-bottom: 3px double var(--rule-strong);
 }
 .topbar .brand {
@@ -154,7 +154,7 @@ button.primary:hover:not(:disabled), .button-like.primary:hover { background: va
 .board-style-toggle { font-family: var(--font-ui); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.02em; }
 
 /* ---------- Página ---------- */
-main { max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+main { max-width: 1400px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
 .page h1 { margin: 0.2rem 0 1.25rem; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; }
 .page h2 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; }
 .muted { color: var(--muted); }
@@ -169,7 +169,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
 
 /* ---------- Tabuleiro ---------- */
 .board-wrap {
-  position: relative; width: min(92vw, 560px); flex: 0 0 auto;
+  /* Ocupa a altura da tela (menos cabeçalho e título), até 820px; no celular, a largura. */
+  position: relative; width: max(300px, min(92vw, calc(100vh - 190px), 820px)); flex: 0 0 auto;
   padding: 6px; background: var(--frame); border-radius: 4px;
 }
 .promo {
