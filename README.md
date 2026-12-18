@@ -345,7 +345,6 @@ O projeto utiliza tecnologias e recursos de terceiros:
 - **Lichess:** origem da base de problemas de xadrez, disponibilizada sob CC0.
 - **chess.js:** biblioteca de regras e movimentação de xadrez.
 - **react-chessboard:** componente de tabuleiro para React.
-- **Peças mpchess:** desenho de Maxime Chupin, sob GPLv3+, obtido do repositório do Lichess (`public/pieces/mpchess/`).
 
 Os respectivos projetos mantêm seus próprios termos de licença e atribuição.
 

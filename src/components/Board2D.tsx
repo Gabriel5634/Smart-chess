@@ -6,7 +6,6 @@ import type { Arrow } from 'react-chessboard';
 import { useTheme } from '../lib/theme';
 import { PromotionPicker, useBoardInteraction } from './board-shared';
 import type { BoardProps, Side } from './board-shared';
-import { PIECES } from './pieces';
 
 // Cores das casas vêm do CSS, para mudar junto com o tema.
 const LIGHT = 'var(--sq-light)';
@@ -67,7 +66,6 @@ export default function Board2D({ fen, orientation, onMove, arrows, highlights, 
       <Chessboard
         options={{
           position: fen,
-          pieces: PIECES,
           boardOrientation: orientation,
           allowDragging: Boolean(onMove),
           arrows: boardArrows,
