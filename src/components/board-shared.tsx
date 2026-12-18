@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { Square } from 'chess.js';
+import { PieceImg } from './pieces';
 
 /** O que as páginas passam ao tabuleiro, seja ele 2D ou 3D. */
 export type BoardProps = {
@@ -119,7 +120,8 @@ export function PromotionPicker({
     <div className="promo" role="dialog" aria-label="Escolha a peça da promoção">
       {PROMO.map((p) => (
         <button key={p} aria-label={`Promover para ${p}`} onClick={() => onChoose(p)}>
-          {PROMO_SYMBOL[p][turn === 'w' ? 0 : 1]}
+          <PieceImg code={`${turn}${p.toUpperCase()}`} style={{ width: '85%', height: '85%', margin: 'auto' }} />
+          <span className="sr-only">{PROMO_SYMBOL[p][turn === 'w' ? 0 : 1]}</span>
         </button>
       ))}
       <button className="promo-cancel" onClick={onCancel} aria-label="Cancelar">

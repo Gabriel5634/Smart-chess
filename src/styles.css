@@ -33,8 +33,8 @@
   --warn: #a8820f;
   --err: #c2611a;
   --violet: #7a3fa8;
-  --sq-light: #f4f6f0;
-  --sq-dark: #8b9cc4;
+  --sq-light: #ebecd0;
+  --sq-dark: #739552;
 
   /* nomes antigos, mantidos para o que ainda usa var(--accent) etc. */
   --bg: var(--paper);
@@ -90,8 +90,8 @@
   --warn: #e0b43a;
   --err: #f08c4a;
   --violet: #c49af0;
-  --sq-light: #c9d1c3;
-  --sq-dark: #52659a;
+  --sq-light: #ebecd0;
+  --sq-dark: #739552;
   --panel-2: #29312d;
 
   color-scheme: dark;
@@ -297,12 +297,25 @@ textarea { width: 100%; min-height: 120px; font-family: ui-monospace, 'Cascadia 
 .review-head .acc.black { background: #24282d; color: #fff; border: 1px solid var(--rule-strong); }
 .review-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 .review-table td { padding: 0.25rem 0.3rem; border-bottom: 1px solid var(--rule); }
-.review-table td.n { text-align: center; width: 3rem; font-weight: 700; }
-.move-card { display: flex; gap: 0.7rem; align-items: flex-start; }
-.move-card .big-icon {
-  flex: 0 0 auto; width: 2.3rem; height: 2.3rem; border-radius: 50%; color: #fff; font-weight: 800;
-  display: flex; align-items: center; justify-content: center;
+.review-table td.n { text-align: center; width: 3rem; font-weight: 800; font-size: 1.05rem; }
+.review-table td.label { font-weight: 700; }
+.review-table td.icon { width: 2.4rem; text-align: center; }
+.review-table tr { cursor: help; }
+.class-icon {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  border-radius: 50%; color: #fff; font-family: var(--font-ui); font-weight: 900; line-height: 1; letter-spacing: -0.03em;
 }
+.class-legend { margin-top: 0.7rem; font-size: 0.88rem; }
+.class-legend summary { cursor: pointer; font-weight: 700; }
+.class-legend dl { margin: 0.5rem 0; display: grid; gap: 0.45rem; }
+.class-legend dt { font-weight: 700; display: flex; align-items: center; gap: 0.4rem; }
+.class-legend dd { margin: 0.1rem 0 0 1.55rem; }
+.class-legend p { margin: 0.3rem 0 0; font-size: 0.8rem; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.move-card { display: flex; gap: 0.7rem; align-items: flex-start; }
 
 .button-like {
   display: inline-block; padding: 0.45rem 0.85rem; border-radius: var(--radius); border: 1px solid var(--rule-strong);
