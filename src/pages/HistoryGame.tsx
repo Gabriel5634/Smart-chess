@@ -5,6 +5,9 @@ import Board from '../components/Board';
 import EvalBar from '../components/EvalBar';
 import Lua from '../components/Lua';
 import MoveList from '../components/MoveList';
+import PlayerBar from '../components/PlayerBar';
+import { displayName, findPlayer, material } from '../lib/players';
+import type { PlayerPhoto } from '../lib/players';
 import type { MoveMark } from '../components/MoveList';
 import { browse } from '../lib/browse';
 import type { BrowseKey } from '../lib/browse';
@@ -121,6 +124,25 @@ function Viewer({ g }: { g: Game }) {
   const arrows = bestArrow(move);
   const badge = move && info ? { square: move.to, symbol: info.symbol, color: info.color } : undefined;
 
+  const fen = steps[ply].fen;
+  const mat = material(fen);
+  const turn = fen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const photoOf = { white: findPlayer(g.white), black: findPlayer(g.black) };
+  const photos = [photoOf.white, photoOf.black].filter((p): p is PlayerPhoto => p !== null);
+  const bar = (color: 'white' | 'black') => {
+    const photo = photoOf[color];
+    return (
+      <PlayerBar
+        name={displayName(color === 'white' ? g.white : g.black)}
+        avatar={photo ? { kind: 'photo', src: `${import.meta.env.BASE_URL}players/${photo.file}` } : { kind: 'initials' }}
+        color={color}
+        toMove={ply < total && turn === color}
+        captured={mat[color].captured}
+        advantage={mat[color].advantage}
+      />
+    );
+  };
+
   return (
     <section className="page">
       <Link to="/historia">← História</Link>
@@ -132,9 +154,13 @@ function Viewer({ g }: { g: Game }) {
         {g.year ? ` · ${g.year}` : ''} · {g.result.replace('1/2', '½')}
       </p>
       <div className="layout">
-        <div className="board-row">
-          <EvalBar score={g.evals[ply]?.s} orientation="white" />
-          <Board fen={steps[ply].fen} orientation="white" arrows={arrows} lastMove={steps[ply].last} badge={badge} />
+        <div className="board-col">
+          {bar('black')}
+          <div className="board-row">
+            <EvalBar score={g.evals[ply]?.s} orientation="white" />
+            <Board fen={steps[ply].fen} orientation="white" arrows={arrows} lastMove={steps[ply].last} badge={badge} />
+          </div>
+          {bar('white')}
         </div>
         <div className="side">
           <div className="lua-box">
@@ -177,7 +203,19 @@ function Viewer({ g }: { g: Game }) {
             </div>
           </div>
           <button onClick={() => navigate('/analisar/pgn', { state: { pgn: toPgn(g) } })}>Abrir no Analisar</button>
-          <p className="muted credits">Partida: PGN Mentor (pgnmentor.com) · Análise: Stockfish</p>
+          <p className="muted credits">
+            Partida: PGN Mentor (pgnmentor.com) · Análise: Stockfish
+            {photos.map((p) => (
+              <span key={p.key}>
+                {' · '}
+                Foto de {p.name}: {p.author},{' '}
+                <a href={p.url} target="_blank" rel="noreferrer">
+                  {p.license}
+                </a>{' '}
+                (Wikimedia Commons)
+              </span>
+            ))}
+          </p>
         </div>
       </div>
     </section>

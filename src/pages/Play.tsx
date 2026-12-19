@@ -4,6 +4,8 @@ import { Chess } from 'chess.js';
 import type { Move } from 'chess.js';
 import Board from '../components/Board';
 import MoveList from '../components/MoveList';
+import PlayerBar, { PersonIcon } from '../components/PlayerBar';
+import { material } from '../lib/players';
 import { Engine } from '../lib/engine';
 import { LEVELS, LUA, LUA_RATING, levelConfig } from '../lib/levels';
 import Lua from '../components/Lua';
@@ -265,17 +267,53 @@ export default function Play() {
       : undefined
     : lastMove;
   const check = viewing ? null : kingSquare(chess.current);
+  const mat = material(shownFen);
+  const turn: Color = shownFen.split(' ')[1] === 'w' ? 'white' : 'black';
+  const opColor: Color = userColor === 'white' ? 'black' : 'white';
+  const userBar = (
+    <PlayerBar
+      key="user"
+      name="Você"
+      avatar={{ kind: 'node', node: <PersonIcon /> }}
+      color={userColor}
+      toMove={!over && turn === userColor}
+      captured={mat[userColor].captured}
+      advantage={mat[userColor].advantage}
+    />
+  );
+  const opponentBar = (
+    <PlayerBar
+      key="opponent"
+      name={opponentName(opponent)}
+      avatar={
+        opponent === 'lua'
+          ? { kind: 'node', node: <Lua mood={luaMood(over, thinking, userColor)} size={38} /> }
+          : { kind: 'node', node: <span className="player-robot">🤖</span> }
+      }
+      detail={opponent === 'lua' ? String(LUA_RATING) : `nível ${level}`}
+      color={opColor}
+      toMove={!over && turn === opColor}
+      captured={mat[opColor].captured}
+      advantage={mat[opColor].advantage}
+    />
+  );
+  // Embaixo fica quem está do lado da orientação do tabuleiro.
+  const bars = orientation === userColor ? [opponentBar, userBar] : [userBar, opponentBar];
   return (
     <section className="page">
       <h1>{opponent === 'lua' ? `Jogar contra a Lua · ${LUA_RATING}` : `Jogar contra o Stockfish · nível ${level}`}</h1>
       <div className="layout">
-        <Board
-          fen={shownFen}
-          orientation={orientation}
-          onMove={yourTurn ? onMove : undefined}
-          lastMove={shownLast}
-          highlights={check ? [check] : []}
-        />
+        <div className="board-col">
+          {bars[0]}
+          <Board
+            fen={shownFen}
+            orientation={orientation}
+            onMove={yourTurn ? onMove : undefined}
+            lastMove={shownLast}
+            highlights={check ? [check] : []}
+          />
+          {bars[1]}
+        </div>
         <div className="side">
           {viewing && (
             <div className="card past-banner" role="status">
@@ -285,12 +323,6 @@ export default function Play() {
               <button className="primary" onClick={() => setView(null)}>
                 Voltar ao lance atual
               </button>
-            </div>
-          )}
-          {opponent === 'lua' && (
-            <div className="card row" style={{ alignItems: 'center' }}>
-              <Lua mood={luaMood(over, thinking, userColor)} size={64} />
-              <strong>Lua · {LUA_RATING}</strong>
             </div>
           )}
           <div className="card">

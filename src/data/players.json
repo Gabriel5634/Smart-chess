@@ -1,0 +1,218 @@
+[
+  {
+    "key": "karpov",
+    "initial": "a",
+    "name": "Anatoly Karpov",
+    "file": "karpov.jpg",
+    "author": "Veni Markovski",
+    "license": "CC BY-SA 4.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Anatoly_Karpov_2017_april.jpg"
+  },
+  {
+    "key": "kasparov",
+    "initial": "g",
+    "name": "Garry Kasparov",
+    "file": "kasparov.jpg",
+    "author": "Fryta 73 from Strzegom",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Garri_Kasparow_(18776605665)_(cropped)_2.jpg"
+  },
+  {
+    "key": "fischer",
+    "initial": "r",
+    "name": "Bobby Fischer",
+    "file": "fischer.jpg",
+    "author": "Bert Verhoeff for Anefo",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Bobby_Fischer_1972.jpg"
+  },
+  {
+    "key": "tal",
+    "initial": "m",
+    "name": "Mikhail Tal",
+    "file": "tal.jpg",
+    "author": "Harry Pot for Anefo",
+    "license": "CC BY-SA 3.0 nl",
+    "url": "https://commons.wikimedia.org/wiki/File:Mikhail_Tal_1962.jpg"
+  },
+  {
+    "key": "carlsen",
+    "initial": "m",
+    "name": "Magnus Carlsen",
+    "file": "carlsen.jpg",
+    "author": "Frans Peeters Photography",
+    "license": "CC BY-SA 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Magnus_Carlsen_Tata_2023_-_71_(cropped_v4).jpg"
+  },
+  {
+    "key": "capablanca",
+    "initial": "j",
+    "name": "José Raúl Capablanca",
+    "file": "capablanca.jpg",
+    "author": "Autor desconhecido",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Ra%C3%BAl_Capablanca_1931.jpg"
+  },
+  {
+    "key": "kortschnoj",
+    "initial": "v",
+    "name": "Viktor Korchnoi",
+    "file": "kortschnoj.jpg",
+    "author": "Bart Molendijk / Anefo",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Max_Euwe_Schaakvierkamp_in_Amsterdam_Kortsjnoj_(close),_Bestanddeelnr_933-9735_(cropped).jpg"
+  },
+  {
+    "key": "spassky",
+    "initial": "b",
+    "name": "Boris Spassky",
+    "file": "spassky.jpg",
+    "author": "Rob Bogaerts for Anefo",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Dhr._Boris_Spassky,_Bestanddeelnr_932-7320.jpg"
+  },
+  {
+    "key": "anderssen",
+    "initial": "a",
+    "name": "Adolf Anderssen",
+    "file": "anderssen.jpg",
+    "author": "Autor desconhecido",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Anderssen,_Adolf_%22-5%22_-_DPLA_-_9ca464339f18b3d8be87fccc68c3ee73_(cropped).jpg"
+  },
+  {
+    "key": "morphy",
+    "initial": "p",
+    "name": "Paul Morphy",
+    "file": "morphy.jpg",
+    "author": "Autor desconhecido",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:PaulCharlesMorphy.jpg"
+  },
+  {
+    "key": "botvinnik",
+    "initial": "m",
+    "name": "Mikhail Botvinnik",
+    "file": "botvinnik.jpg",
+    "author": "Harry Pot for Anefo",
+    "license": "CC BY-SA 3.0 nl",
+    "url": "https://commons.wikimedia.org/wiki/File:Mikhail_Botvinnik_1962.jpg"
+  },
+  {
+    "key": "alekhine",
+    "initial": "a",
+    "name": "Alexander Alekhine",
+    "file": "alekhine.jpg",
+    "author": "George Grantham Bain Collection (Library of Congress)",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Alexandre_Alekhine_01.jpg"
+  },
+  {
+    "key": "petrosian",
+    "initial": "t",
+    "name": "Tigran Petrosian",
+    "file": "petrosian.jpg",
+    "author": "Harry Pot / Anefo",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Petrosian_1962_(cropped).jpg"
+  },
+  {
+    "key": "smyslov",
+    "initial": "v",
+    "name": "Vasily Smyslov",
+    "file": "smyslov.jpg",
+    "author": "Koen Suyk / Anefo",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Interpolisschaaktoernooi_Tilburg_1819_Smyslov_aan_zet,_Bestanddeelnr_929-3630.jpg"
+  },
+  {
+    "key": "short",
+    "initial": "n",
+    "name": "Nigel Short",
+    "file": "short.jpg",
+    "author": "GibChess",
+    "license": "CC BY 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Nigel_Short_(2018).jpg"
+  },
+  {
+    "key": "anand",
+    "initial": "v",
+    "name": "Viswanathan Anand",
+    "file": "anand.jpg",
+    "author": "Wolfgang Jekel",
+    "license": "CC BY 2.0",
+    "url": "https://commons.wikimedia.org/wiki/File:Viswanathan_Anand_(2016)_(cropped).jpeg"
+  },
+  {
+    "key": "benko",
+    "initial": "p",
+    "name": "Pal Benko",
+    "file": "benko.jpg",
+    "author": "Broers, F.N. / Anefo",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Pal_Benko_1964.jpg"
+  },
+  {
+    "key": "gligoric",
+    "initial": "s",
+    "name": "Svetozar Gligorić",
+    "file": "gligoric.jpg",
+    "author": "Eric Koch for Anefo",
+    "license": "CC BY-SA 3.0 nl",
+    "url": "https://commons.wikimedia.org/wiki/File:Svetozar_Gligori%C4%87_1966.jpg"
+  },
+  {
+    "key": "polugaevsky",
+    "initial": "l",
+    "name": "Lev Polugaevsky",
+    "file": "polugaevsky.jpg",
+    "author": "Croes, Rob / Anefo",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:Lev_Polugaevsky_1972_(cropped).jpg"
+  },
+  {
+    "key": "aronian",
+    "initial": "l",
+    "name": "Levon Aronian",
+    "file": "aronian.jpg",
+    "author": "Stefan64",
+    "license": "CC BY-SA 3.0",
+    "url": "https://commons.wikimedia.org/wiki/File:LevonAronian23.jpg"
+  },
+  {
+    "key": "larsen",
+    "initial": "b",
+    "name": "Bent Larsen",
+    "file": "larsen.jpg",
+    "author": "Hans Peters for Anefo",
+    "license": "CC0",
+    "url": "https://commons.wikimedia.org/wiki/File:De_Deen_Larsen,_Bestanddeelnr_929-0503.jpg"
+  },
+  {
+    "key": "lasker",
+    "initial": "e",
+    "name": "Emanuel Lasker",
+    "file": "lasker.jpg",
+    "author": "Autor desconhecido",
+    "license": "CC BY-SA 3.0 de",
+    "url": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_102-00457,_Emanuel_Lasker.jpg"
+  },
+  {
+    "key": "dufresne",
+    "initial": "j",
+    "name": "Jean Dufresne",
+    "file": "dufresne.jpg",
+    "author": "Autor desconhecido",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Dufresne_jean.jpg"
+  },
+  {
+    "key": "keres",
+    "initial": "p",
+    "name": "Paul Keres",
+    "file": "keres.jpg",
+    "author": "Autor desconhecido",
+    "license": "Public domain",
+    "url": "https://commons.wikimedia.org/wiki/File:Paul_Keres.jpg"
+  }
+]
