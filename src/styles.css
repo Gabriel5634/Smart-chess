@@ -189,6 +189,35 @@ main { flex: 1 1 auto; min-width: 0; max-width: 1400px; padding: 1.5rem 2rem 3re
   position: relative; width: max(280px, min(88vw, calc(100vh - 130px), 820px)); flex: 0 0 auto;
   padding: 6px; background: var(--frame); border-radius: 4px;
 }
+/* Tabuleiro com as barras dos jogadores em cima e embaixo: ele encolhe a altura das duas. */
+.board-col { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; max-width: 100%; }
+.board-col .board-wrap { width: max(280px, min(88vw, calc(100vh - 250px), 820px)); }
+.player-bar {
+  display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 3px 0.5rem 3px 3px;
+  border-radius: var(--radius); border: 1px solid transparent; background: transparent;
+}
+.player-bar.to-move { background: var(--sheet); border-color: var(--rule-strong); }
+.player-avatar {
+  flex: none; width: 38px; height: 38px; border-radius: 4px; overflow: hidden;
+  background: var(--panel-2); display: grid; place-items: center; border: 1px solid var(--rule);
+}
+.player-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.player-avatar .lua { width: 100% !important; height: 100% !important; }
+.player-initials { font-weight: 700; font-size: 0.85rem; color: var(--ink); letter-spacing: 0.02em; }
+.player-robot { font-size: 1.4rem; line-height: 1; }
+.player-person { width: 100%; height: 100%; fill: var(--muted); display: block; }
+.player-info { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.player-name {
+  display: flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.player-detail { color: var(--muted); font-size: 0.85rem; }
+.player-material { display: flex; align-items: center; gap: 0.35rem; min-height: 1.05rem; font-size: 0.95rem; line-height: 1; }
+.player-captured { letter-spacing: -0.12em; }
+/* Cores fixas (não do tema): peça preta é preta e peça branca é branca nos dois modos. */
+.player-captured.cap-black { color: #24282d; -webkit-text-stroke: 0.5px #c9cfc6; }
+.player-captured.cap-white { color: #fff; -webkit-text-stroke: 0.6px #24282d; }
+.player-adv { color: var(--muted); font-size: 0.8rem; font-weight: 600; }
 .promo {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
   background: var(--veil); z-index: 10;

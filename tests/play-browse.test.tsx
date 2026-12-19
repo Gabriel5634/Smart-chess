@@ -111,3 +111,15 @@ describe('Play: tabuleiro travado fora da sua vez', () => {
     expect(board.props!.onMove).toBeDefined();
   });
 });
+
+describe('Play: barras dos jogadores', () => {
+  it('mostra você embaixo e o Stockfish em cima; virar o tabuleiro troca', async () => {
+    await startGame();
+    const order = () => screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'));
+    expect(order()).toEqual(['Pretas: Stockfish', 'Brancas: Você']);
+    expect(screen.getByRole('group', { name: 'Brancas: Você' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('group', { name: 'Pretas: Stockfish' })).toHaveTextContent('nível 8');
+    fireEvent.click(screen.getByText('Virar tabuleiro'));
+    expect(order()).toEqual(['Brancas: Você', 'Pretas: Stockfish']);
+  });
+});

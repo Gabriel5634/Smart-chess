@@ -128,6 +128,18 @@ describe('aba História', () => {
     expect(screen.getByTestId('state').textContent).toContain('1. e4 e5 2. Qh5');
   });
 
+  it('partida: barras com foto de Tal, iniciais do rival e crédito da foto', async () => {
+    stubFetch();
+    renderGame();
+    await screen.findByRole('status');
+    const black = screen.getByRole('group', { name: 'Pretas: Fulano Rival' });
+    const white = screen.getByRole('group', { name: 'Brancas: Mikhail Tal' });
+    expect(black).toHaveTextContent('FR');
+    expect(white.querySelector('img')?.getAttribute('src')).toMatch(/players\/tal\.jpg$/);
+    expect(white).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByText(/Foto de Mikhail Tal/)).toBeInTheDocument();
+  });
+
   it('falha de rede: alerta e "Tentar de novo" que funciona', async () => {
     const ok = game();
     let fail = true;
