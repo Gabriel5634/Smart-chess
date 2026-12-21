@@ -120,14 +120,14 @@ O conteúdo inclui:
 
 - 149 aberturas para as brancas, do Gambito do Rei ao Gambito Alien.
 - 141 defesas para as pretas.
+- Mais 2.845 linhas do catálogo do Lichess, com nomes em português e sem repetir as anteriores.
 - Nome em português e internacional.
 - Código ECO.
 - Sequências de movimentos.
 - Tabuleiro interativo.
-- Ideia principal de cada abertura.
-- Planos estratégicos.
+- Ideia principal e planos estratégicos das 290 linhas comentadas.
 - Botão com a melhor defesa contra cada abertura das brancas.
-- Armadilhas e observações relevantes.
+- Armadilhas e observações relevantes nas linhas comentadas.
 
 Também é possível pesquisar por nome ou código ECO e filtrar as posições iniciais por `1.e4`, `1.d4` ou outros movimentos.
 
@@ -343,7 +343,7 @@ O código-fonte do Smart Chess é distribuído sob a licença **GNU General Publ
 O projeto utiliza tecnologias e recursos de terceiros:
 
 - **Stockfish:** motor de xadrez de código aberto, distribuído sob GPLv3.
-- **Lichess:** origem da base de problemas de xadrez, disponibilizada sob CC0.
+- **Lichess:** origem da base de problemas de xadrez, disponibilizada sob CC0, e do [catálogo de aberturas](https://github.com/lichess-org/chess-openings), também CC0.
 - **chess.js:** biblioteca de regras e movimentação de xadrez.
 - **react-chessboard:** componente de tabuleiro para React.
 
