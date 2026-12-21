@@ -126,6 +126,7 @@ O conteúdo inclui:
 - Tabuleiro interativo.
 - Ideia principal de cada abertura.
 - Planos estratégicos.
+- Botão com a melhor defesa contra cada abertura das brancas.
 - Armadilhas e observações relevantes.
 
 Também é possível pesquisar por nome ou código ECO e filtrar as posições iniciais por `1.e4`, `1.d4` ou outros movimentos.

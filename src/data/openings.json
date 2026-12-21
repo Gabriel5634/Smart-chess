@@ -1606,7 +1606,7 @@
    "Dar xeque com Bc4 e rocar rápido, para trazer a torre à coluna e.",
    "Manter as damas no tabuleiro: sem ataque, falta uma peça."
   ],
-  "trap": "Após 7.Nf3, o natural 7...Bg4? perde o bispo para 8.Ne5+. Com defesa precisa, como 7...c5!, as pretas ficam claramente melhor."
+  "trap": "Após 7.Nf3, o natural 7...Bg4? perde o bispo para 8.Ne5+. Com defesa precisa, como 7...e6 ou 7...c5, as pretas ficam claramente melhor."
  },
  {
   "id": "gambito-rei-bispo",

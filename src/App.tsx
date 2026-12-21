@@ -150,6 +150,7 @@ export default function App() {
           <Route path="/analisar/:gameId" element={<Analysis />} />
           <Route path="/aberturas" element={<Openings />} />
           <Route path="/aberturas/:id" element={<OpeningDetail />} />
+          <Route path="/aberturas/:id/defesa" element={<OpeningDetail showDefense />} />
           <Route path="/historia" element={<History />} />
           <Route path="/historia/:id" element={<HistoryGame />} />
         </Routes>
