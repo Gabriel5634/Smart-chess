@@ -174,12 +174,19 @@ let bookSet: Set<string> | null = null;
 function book(): Set<string> {
   if (bookSet) return bookSet;
   bookSet = new Set();
-  for (const o of OPENINGS) {
-    const c = new Chess();
-    for (const m of o.moves) {
+  // Em ordem alfabética, linhas vizinhas dividem o começo: só o trecho que muda é jogado de novo.
+  const c = new Chess();
+  let played: string[] = [];
+  for (const line of OPENINGS.map((o) => o.moves.join(' ')).sort()) {
+    const moves = line.split(' ');
+    let common = 0;
+    while (common < played.length && played[common] === moves[common]) common++;
+    for (let i = played.length; i > common; i--) c.undo();
+    for (const m of moves.slice(common)) {
       c.move(m);
       bookSet.add(key(c.fen()));
     }
+    played = moves;
   }
   return bookSet;
 }

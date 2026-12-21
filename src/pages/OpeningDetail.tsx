@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import Board from '../components/Board';
 import { defenseVerdict, getDefense } from '../lib/defenses';
-import { getOpening } from '../lib/openings';
+import { getOpening, parentOpening } from '../lib/openings';
 import { playSound, soundForMove } from '../lib/sound';
 
 /** Com `showDefense`, mostra a melhor defesa das pretas contra a abertura, em vez da linha dela. */
@@ -13,6 +13,7 @@ export default function OpeningDetail({ showDefense = false }: { showDefense?: b
   const o = id ? getOpening(id) : undefined;
   // Memorizado: um objeto novo a cada render refaria os lances e voltaria o tabuleiro ao início.
   const defense = useMemo(() => o && getDefense(o), [o]);
+  const parent = useMemo(() => (o && !o.idea ? parentOpening(o) : undefined), [o]);
   const line = showDefense ? defense?.line : undefined;
   const moves = useMemo(
     () => (o && line ? [...o.moves.slice(0, defense!.ply), ...line] : (o?.moves ?? [])),
@@ -113,13 +114,22 @@ export default function OpeningDetail({ showDefense = false }: { showDefense?: b
               <p>{defenseVerdict(defense!.cp!)}</p>
               <p className="muted">Linha calculada pelo Stockfish a partir do lance que define a abertura.</p>
             </div>
+          ) : !o.idea ? (
+            <div className="card">
+              {parent && (
+                <p style={{ marginTop: 0 }}>
+                  Continuação de: <Link to={`/aberturas/${parent.id}`}>{parent.name}</Link>
+                </p>
+              )}
+              <p className="muted">Nome e lances do catálogo de aberturas do Lichess.</p>
+            </div>
           ) : (
             <div className="card">
               <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Ideia principal</h2>
               <p>{o.idea}</p>
               <h2 style={{ fontSize: '1.1rem' }}>Planos típicos</h2>
               <ul>
-                {o.plans.map((p) => (
+                {o.plans?.map((p) => (
                   <li key={p}>{p}</li>
                 ))}
               </ul>

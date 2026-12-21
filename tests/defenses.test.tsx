@@ -3,10 +3,10 @@ import { Chess } from 'chess.js';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { defenseVerdict, getDefense } from '../src/lib/defenses';
-import { OPENINGS, getOpening } from '../src/lib/openings';
+import { CATALOG, LIBRARY, getOpening } from '../src/lib/openings';
 import OpeningDetail from '../src/pages/OpeningDetail';
 
-const white = OPENINGS.filter((o) => o.side === 'white');
+const white = LIBRARY.filter((o) => o.side === 'white');
 const position = (moves: string[]) => {
   const c = new Chess();
   for (const m of moves) expect(c.move(m).san).toBe(m);
@@ -39,11 +39,38 @@ describe('defenses', () => {
       position([...start, ...d.line!]);
     }
   });
+  it('valid defense against every catalog opening the black side can still answer', () => {
+    for (const o of CATALOG) {
+      const d = getDefense(o);
+      const c = new Chess();
+      for (const m of o.moves) c.move(m);
+      if (o.side === 'black' || c.isGameOver()) {
+        expect(d, o.id).toBeUndefined();
+        continue;
+      }
+      expect(d, o.id).toBeDefined();
+      expect(d!.ply, o.id).toBe(o.moves.length);
+      if (d!.opening) {
+        expect(d!.opening.side).toBe('black');
+        continue;
+      }
+      for (const m of d!.line!) expect(c.move(m).san, o.id).toBe(m);
+      expect(d!.line!.length === 8 || c.isGameOver(), o.id).toBe(true);
+    }
+  }, 30_000);
+  it('catalog opening shows where it comes from and no empty idea', () => {
+    open('/aberturas/amar-opening-paris-gambit');
+    expect(screen.getByText(/Continuação de/)).toBeInTheDocument();
+    expect(screen.queryByText('Ideia principal')).toBeNull();
+    expect(screen.getByRole('link', { name: /Melhor defesa/ })).toBeInTheDocument();
+  });
   it('black entries have no defense', () => {
     expect(getDefense(getOpening('berlinense')!)).toBeUndefined();
   });
   it('verdict follows the evaluation', () => {
     expect(defenseVerdict(-210)).toBe('As pretas ficam com clara vantagem (avaliação −2,1).');
+    expect(defenseVerdict(300)).toMatch(/^As brancas ficam com clara vantagem/);
+    expect(defenseVerdict(10000)).toMatch(/^As brancas têm mate forçado/);
     expect(defenseVerdict(0)).toBe('A posição fica equilibrada (avaliação 0,0).');
   });
   it('button opens the named defense from the library', () => {

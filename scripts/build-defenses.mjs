@@ -1,5 +1,6 @@
 // Calcula a melhor defesa contra cada abertura de brancas e grava src/data/defenses.json.
-// Uso: node scripts/build-defenses.mjs [nós por posição]
+// Com --catalogo, faz o mesmo para as aberturas do Lichess e grava src/data/catalog-defenses.json.
+// Uso: node scripts/build-defenses.mjs [--catalogo] [nós por posição]
 //
 // A posição-chave é a do lance que dá nome à abertura. O Stockfish avalia as respostas das pretas.
 // Se uma defesa da biblioteca passa pela posição e sua resposta fica a até MARGIN da melhor,
@@ -9,8 +10,9 @@ import { spawn } from 'node:child_process';
 import { Chess } from 'chess.js';
 import { openingNames } from '../src/lib/opening-name.ts';
 
-const NODES = Number(process.argv[2] ?? 1_500_000);
-const WORKERS = 6;
+const CATALOG = process.argv.includes('--catalogo');
+const NODES = Number(process.argv.slice(2).find((a) => /^\d+$/.test(a)) ?? (CATALOG ? 600_000 : 1_500_000));
+const WORKERS = CATALOG ? 12 : 6;
 const MARGIN = 10;
 /** Quanto a linha da biblioteca pode terminar pior para as pretas do que a posição-chave. */
 const MAX_DRIFT = 50;
@@ -65,16 +67,23 @@ function engine() {
   return { search, quit: () => p.kill() };
 }
 
-const queue = all.filter((o) => o.side === 'white');
+const catalog = () =>
+  JSON.parse(readFileSync('src/data/catalog.json', 'utf8'))
+    .map((r) => ({ id: r[0], moves: r[4].split(' ') }))
+    .filter((o) => o.moves.length % 2 === 1);
+const queue = CATALOG ? catalog() : all.filter((o) => o.side === 'white');
+/** Avaliação do fim de cada linha da biblioteca, usada por várias aberturas. */
+const ends = new Map();
 const order = queue.map((o) => o.id);
 const found = {};
 async function worker() {
   const e = engine();
   let o;
   while ((o = queue.shift())) {
-    const ply = keyPly(o);
+    const ply = CATALOG ? o.moves.length : keyPly(o);
     const c = new Chess();
     for (const m of o.moves.slice(0, ply)) c.move(m);
+    if (c.isGameOver()) continue;
     const fen = c.fen();
     const lines = await e.search(fen, 5, NODES);
     const best = lines[0].cp;
@@ -85,7 +94,8 @@ async function worker() {
       const at = b.keys.indexOf(key(fen));
       const reply = at >= 0 ? b.moves[at + 1] : undefined;
       if (!reply || SKIP[o.id] === b.id || !replies.has(reply) || replies.get(reply) > best + MARGIN) continue;
-      const end = (await e.search(b.end, 1, NODES / 5))[0].cp;
+      if (!ends.has(b.id)) ends.set(b.id, (await e.search(b.end, 1, NODES / 5))[0].cp);
+      const end = ends.get(b.id);
       if (end <= best + MAX_DRIFT) options.push({ id: b.id, reply, cp: replies.get(reply), end });
     }
     options.sort((x, y) => x.cp - y.cp || x.end - y.end);
@@ -103,4 +113,11 @@ async function worker() {
   e.quit();
 }
 await Promise.all(Array.from({ length: WORKERS }, worker));
-writeFileSync('src/data/defenses.json', JSON.stringify(Object.fromEntries(order.map((id) => [id, found[id]])), null, 1) + '\n');
+if (CATALOG) {
+  const rows = order
+    .filter((id) => found[id])
+    .map((id) => `${JSON.stringify(id)}:${JSON.stringify(found[id].opening ?? [found[id].line.join(' '), found[id].cp])}`);
+  writeFileSync('src/data/catalog-defenses.json', `{\n${rows.join(',\n')}\n}\n`);
+} else {
+  writeFileSync('src/data/defenses.json', JSON.stringify(Object.fromEntries(order.map((id) => [id, found[id]])), null, 1) + '\n');
+}

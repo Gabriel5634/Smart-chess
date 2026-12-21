@@ -93,11 +93,12 @@ describe('luaSays', () => {
   });
 
   it('cita o sobrenome, não repete fala em lances seguidos e é estável', () => {
-    const moves = ['a4', 'a5', 'h4', 'h5', 'b3', 'b6', 'g3', 'g6', 'c3'];
+    // 1.a4 a5 está no catálogo de aberturas (livro); a comparação começa depois dele.
+    const moves = ['a4', 'a5', 'h4', 'h5', 'b3', 'b6', 'g3', 'g6', 'c3', 'c6', 'd3'];
     const g = game(moves);
     const r = reviewHistoryGame(g).moves;
-    expect(r.slice(0, 8).every((m) => m.classification === r[0].classification)).toBe(true);
-    const texts = [1, 2, 3, 4, 5, 6, 7, 8].map((p) => luaSays(g, r, p).text);
+    expect(r.slice(2, 10).every((m) => m.classification === r[2].classification)).toBe(true);
+    const texts = [3, 4, 5, 6, 7, 8, 9, 10].map((p) => luaSays(g, r, p).text);
     expect(texts[0]).toContain('Tal');
     expect(texts[1]).toContain('Rival');
     for (let i = 1; i < texts.length; i++) expect(texts[i]).not.toBe(texts[i - 1]);
