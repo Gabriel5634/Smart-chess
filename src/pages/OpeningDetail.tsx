@@ -1,26 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import Board from '../components/Board';
+import { defenseVerdict, getDefense } from '../lib/defenses';
 import { getOpening } from '../lib/openings';
 import { playSound, soundForMove } from '../lib/sound';
 
-export default function OpeningDetail() {
+/** Com `showDefense`, mostra a melhor defesa das pretas contra a abertura, em vez da linha dela. */
+export default function OpeningDetail({ showDefense = false }: { showDefense?: boolean }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const o = id ? getOpening(id) : undefined;
+  const defense = o && getDefense(o);
+  const line = showDefense ? defense?.line : undefined;
+  const moves = useMemo(
+    () => (o && line ? [...o.moves.slice(0, defense!.ply), ...line] : (o?.moves ?? [])),
+    [o, line, defense],
+  );
   const [ply, setPly] = useState(0);
 
   const steps = useMemo(() => {
     const c = new Chess();
     const out = [{ fen: c.fen(), last: undefined as [string, string] | undefined, sound: 'move' as ReturnType<typeof soundForMove> }];
-    for (const m of o?.moves ?? []) {
+    for (const m of moves) {
       const mv = c.move(m);
       out.push({ fen: c.fen(), last: [mv.from, mv.to], sound: soundForMove(mv, c) });
     }
     return out;
-  }, [o]);
+  }, [moves]);
   const max = steps.length - 1;
+  /** Na defesa, abre já no lance que responde à abertura. */
+  const start = line ? defense!.ply + 1 : max;
   const prev = useRef<number | null>(null);
 
   useEffect(() => {
@@ -29,8 +39,8 @@ export default function OpeningDetail() {
   }, [ply, steps]);
 
   useEffect(() => {
-    setPly(max);
-  }, [max]);
+    setPly(start);
+  }, [start, steps]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -50,17 +60,33 @@ export default function OpeningDetail() {
     );
   }
 
+  if (showDefense && !line) {
+    return <Navigate to={`/aberturas/${defense?.opening?.id ?? o.id}`} replace />;
+  }
+
   return (
     <section className="page">
-      <Link to="/aberturas">← Aberturas e defesas</Link>
+      {line ? (
+        <Link to={`/aberturas/${o.id}`}>← {o.name}</Link>
+      ) : (
+        <Link to="/aberturas">← Aberturas e defesas</Link>
+      )}
       <h1>
+        {line && 'Melhor defesa contra: '}
         {o.name} <span className="eco">{o.eco}</span>
       </h1>
       <p className="muted" style={{ marginTop: '-0.6rem' }}>
-        {o.intlName} · {o.side === 'white' ? 'escolha das brancas' : 'escolha das pretas'}
+        {o.intlName} · {line || o.side === 'black' ? 'escolha das pretas' : 'escolha das brancas'}
       </p>
+      {defense && !line && (
+        <p>
+          <Link className="button-like primary" to={defense.opening ? `/aberturas/${defense.opening.id}` : `/aberturas/${o.id}/defesa`}>
+            🛡️ Melhor defesa: {defense.label}
+          </Link>
+        </p>
+      )}
       <div className="layout">
-        <Board fen={steps[ply].fen} orientation={o.side} lastMove={steps[ply].last} />
+        <Board fen={steps[ply].fen} orientation={line ? 'black' : o.side} lastMove={steps[ply].last} />
         <div className="side">
           <div className="card">
             <div className="row">
@@ -70,7 +96,7 @@ export default function OpeningDetail() {
               <button onClick={() => setPly(max)} aria-label="Fim">⏭</button>
             </div>
             <div className="mono" style={{ marginTop: '0.6rem', lineHeight: 1.8 }}>
-              {o.moves.map((m, i) => (
+              {moves.map((m, i) => (
                 <span key={i}>
                   {i % 2 === 0 && <span className="muted">{i / 2 + 1}.</span>}
                   <button className={`mv ${ply === i + 1 ? 'current' : ''}`} onClick={() => setPly(i + 1)}>
@@ -80,22 +106,30 @@ export default function OpeningDetail() {
               ))}
             </div>
           </div>
-          <div className="card">
-            <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Ideia principal</h2>
-            <p>{o.idea}</p>
-            <h2 style={{ fontSize: '1.1rem' }}>Planos típicos</h2>
-            <ul>
-              {o.plans.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-            {o.trap && (
-              <>
-                <h2 style={{ fontSize: '1.1rem' }}>Atenção</h2>
-                <p>{o.trap}</p>
-              </>
-            )}
-          </div>
+          {line ? (
+            <div className="card">
+              <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Resposta recomendada: {defense!.label}</h2>
+              <p>{defenseVerdict(defense!.cp!)}</p>
+              <p className="muted">Linha calculada pelo Stockfish a partir do lance que define a abertura.</p>
+            </div>
+          ) : (
+            <div className="card">
+              <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Ideia principal</h2>
+              <p>{o.idea}</p>
+              <h2 style={{ fontSize: '1.1rem' }}>Planos típicos</h2>
+              <ul>
+                {o.plans.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+              {o.trap && (
+                <>
+                  <h2 style={{ fontSize: '1.1rem' }}>Atenção</h2>
+                  <p>{o.trap}</p>
+                </>
+              )}
+            </div>
+          )}
           <button onClick={() => navigate('/analisar', { state: { fen: steps[ply].fen } })}>
             Analisar esta posição
           </button>

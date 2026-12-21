@@ -48,6 +48,11 @@ describe('MoveList', () => {
 });
 
 describe('openingNames', () => {
+  it('names the Alien Gambit once the knight takes on f7', () => {
+    const moves = 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7'.split(' ');
+    expect(openingNames(moves)).toEqual({ white: 'Gambito Alien', black: 'Defesa Caro-Kann' });
+    expect(openingNames(moves.slice(0, 10)).white).not.toBe('Gambito Alien');
+  });
   it('uses the longest matching line for each side', () => {
     expect(openingNames(['e4', 'c6', 'Nf3', 'd5', 'd3'])).toEqual({
       white: 'Abertura do Peão do Rei',

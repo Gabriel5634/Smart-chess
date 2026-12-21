@@ -3,9 +3,17 @@ import { Chess } from 'chess.js';
 import { OPENINGS, getOpening, filterOpenings } from '../src/lib/openings';
 
 describe('openings', () => {
-  it('has 50 white and 50 black', () => {
-    expect(OPENINGS.filter((o) => o.side === 'white')).toHaveLength(50);
-    expect(OPENINGS.filter((o) => o.side === 'black')).toHaveLength(50);
+  it('has 149 white and 141 black', () => {
+    expect(OPENINGS.filter((o) => o.side === 'white')).toHaveLength(149);
+    expect(OPENINGS.filter((o) => o.side === 'black')).toHaveLength(141);
+  });
+  it('move sequences unique', () => {
+    expect(new Set(OPENINGS.map((o) => o.moves.join(' '))).size).toBe(OPENINGS.length);
+  });
+  it('includes the Alien Gambit, with the knight sacrifice on f7', () => {
+    const o = filterOpenings('alien', 'white', 'e4')[0];
+    expect(o.id).toBe('gambito-alien');
+    expect(o.moves.slice(0, 11).join(' ')).toBe('e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7');
   });
   it('ids unique', () => {
     expect(new Set(OPENINGS.map((o) => o.id)).size).toBe(OPENINGS.length);
@@ -15,7 +23,7 @@ describe('openings', () => {
   });
   it.each(OPENINGS.map((o) => [o.id, o] as const))('all move sequences legal: %s', (_id, o) => {
     const c = new Chess();
-    for (const m of o.moves) expect(() => c.move(m), `${o.id}: ${m}`).not.toThrow();
+    for (const m of o.moves) expect(c.move(m).san, `${o.id}: ${m}`).toBe(m);
   });
   it('moves length between 12 and 24 plies', () => {
     for (const o of OPENINGS) {
