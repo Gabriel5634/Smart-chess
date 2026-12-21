@@ -11,7 +11,8 @@ export default function OpeningDetail({ showDefense = false }: { showDefense?: b
   const { id } = useParams();
   const navigate = useNavigate();
   const o = id ? getOpening(id) : undefined;
-  const defense = o && getDefense(o);
+  // Memorizado: um objeto novo a cada render refaria os lances e voltaria o tabuleiro ao início.
+  const defense = useMemo(() => o && getDefense(o), [o]);
   const line = showDefense ? defense?.line : undefined;
   const moves = useMemo(
     () => (o && line ? [...o.moves.slice(0, defense!.ply), ...line] : (o?.moves ?? [])),
