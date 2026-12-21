@@ -52,6 +52,19 @@ describe('defenses', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Defesa Berlinense');
     expect(screen.queryByRole('link', { name: /Melhor defesa/ })).toBeNull();
   });
+  it('stepping through the engine line keeps the chosen move', () => {
+    open('/aberturas/gambito-alien/defesa');
+    const line = getDefense(getOpening('gambito-alien')!)!.line!;
+    const current = () => document.querySelector('.mv.current');
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    expect(current()).toHaveTextContent(line[1]);
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(current()).toHaveTextContent(line[2]);
+    fireEvent.click(screen.getByRole('button', { name: 'Início' }));
+    expect(current()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fim' }));
+    expect(current()).toHaveTextContent(line[line.length - 1]);
+  });
   it('button opens the engine line when the library has no defense', () => {
     open('/aberturas/gambito-alien');
     fireEvent.click(screen.getByRole('link', { name: /Melhor defesa/ }));
