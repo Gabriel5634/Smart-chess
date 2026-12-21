@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { filterOpenings } from '../lib/openings';
+import { OPENINGS, filterOpenings } from '../lib/openings';
 import type { Opening } from '../lib/openings';
 
 const FIRST: { key: Opening['firstMove'] | ''; label: string }[] = [
@@ -9,6 +9,9 @@ const FIRST: { key: Opening['firstMove'] | ''; label: string }[] = [
   { key: 'd4', label: '1.d4' },
   { key: 'outros', label: 'Outros' },
 ];
+
+const WHITE_COUNT = OPENINGS.filter((o) => o.side === 'white').length;
+const BLACK_COUNT = OPENINGS.length - WHITE_COUNT;
 
 function preview(moves: string[]): string {
   return moves
@@ -28,10 +31,10 @@ export default function Openings() {
       <h1>Aberturas e defesas</h1>
       <div className="row" style={{ marginBottom: '0.8rem' }}>
         <button className={side === 'white' ? 'primary' : ''} onClick={() => setSide('white')}>
-          Aberturas (brancas) · 50
+          Aberturas (brancas) · {WHITE_COUNT}
         </button>
         <button className={side === 'black' ? 'primary' : ''} onClick={() => setSide('black')}>
-          Defesas (pretas) · 50
+          Defesas (pretas) · {BLACK_COUNT}
         </button>
       </div>
       <div className="row" style={{ marginBottom: '1rem' }}>

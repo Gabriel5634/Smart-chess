@@ -118,8 +118,8 @@ Uma biblioteca para estudar repertórios de brancas e defesas de pretas.
 
 O conteúdo inclui:
 
-- 50 aberturas para as brancas.
-- 50 defesas para as pretas.
+- 149 aberturas para as brancas, do Gambito do Rei ao Gambito Alien.
+- 141 defesas para as pretas.
 - Nome em português e internacional.
 - Código ECO.
 - Sequências de movimentos.
